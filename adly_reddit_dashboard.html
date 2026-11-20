@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset=h"UTF-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Adly Reddit Dashboard</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js" crossorigin="anonymous"></script>
@@ -441,7 +441,8 @@ function render() {
     if (newRankBrands.length) highlights.push(`New Google rankings recorded for: <strong>${newRankBrands.map(([n,d]) => `${n} (${d.newRankings[0]})`).join(', ')}</strong>`);
     if (thisWeek.length > lastWeek.length) highlights.push(`Activity increased this week — <strong>${thisWeek.length} entries</strong> vs ${lastWeek.length} last week`);
   }
-  if (!highlights.length && thisWeek.length === 0) highlights.push('No data found for this week. Add entries to your Google Sheet to see highlights.'); else if (!highlights.length) highlights.push('No positive highlights this period - check Lowlights and Action Items below.');
+  if (!highlights.length && thisWeek.length === 0) highlights.push('No data found for this week. Add entries to your Google Sheet to see highlights.');
+  else if (!highlights.length) highlights.push('No positive highlights this period — check Lowlights and Action Items below.');
 
   // Lowlights
   const lowlights = [];
@@ -715,15 +716,69 @@ function render() {
     .sort((a,b) => b.date - a.date)
     .slice(0, 20);
 
+  // --- Search & AI Rankings (primary metric) ---
+  const parseRank = s => {
+    const m = String(s||'').match(/#\s*(\d+)\s*(?:for|-|:)?\s*"?([^"]+?)"?\s*$/i);
+    return m ? { pos: parseInt(m[1],10), keyword: m[2].trim() } : null;
+  };
+  const kwMap = {};
+  data.filter(r => r.ranking).forEach(r => {
+    const p = parseRank(r.ranking);
+    if (!p) return;
+    const key = p.keyword.toLowerCase();
+    const prev = kwMap[key];
+    if (!prev || r.date > prev.date) kwMap[key] = { keyword:p.keyword, pos:p.pos, brand:r.brand||'—', date:r.date, link:r.link, best: Math.min(p.pos, prev ? prev.best : p.pos) };
+    else prev.best = Math.min(prev.best, p.pos);
+  });
+  const kwList = Object.values(kwMap).sort((a,b) => a.pos - b.pos || b.date - a.date);
+  const kwCount   = kwList.length;
+  const kwPage1   = kwList.filter(k => k.pos <= 10).length;
+  const kwTop3    = kwList.filter(k => k.pos <= 3).length;
+  const kwNum1    = kwList.filter(k => k.pos === 1).length;
+  const kwAvg     = kwCount ? (kwList.reduce((s,k) => s + k.pos, 0) / kwCount).toFixed(1) : '—';
+  const kwBrands  = new Set(kwList.map(k => k.brand)).size;
+  const rankRowsTotal = data.filter(r => r.ranking).length;
+  const posColor = p => p === 1 ? '#10b981' : p <= 3 ? '#22c55e' : p <= 10 ? '#f59e0b' : '#9ca3af';
+
   // Build layout
   document.getElementById('main').innerHTML = `
+    <div class="card" style="margin-bottom:24px;border-left:4px solid #10b981">
+      <h2 style="margin:0">🏆 Search &amp; AI Rankings — Primary Goal <span class="tip" title="The #1 metric for the Reddit program: do our Reddit threads show up on Google and in AI answers for our brand keywords and target search terms? Post counts below are supporting detail only.">ℹ️</span></h2>
+      <div style="font-size:12px;color:#9ca3af;margin:4px 0 16px">Google position per keyword from the Google Ranking column (Column J), refreshed by the ranking script every Monday · respects the brand and date filters above</div>
+
+      <div class="kpis" style="margin-bottom:18px">
+        <div class="kpi rank"><div class="label">Keywords Ranking</div><div class="value">${kwCount}</div><div class="sub">across ${kwBrands} brand${kwBrands===1?'':'s'}</div></div>
+        <div class="kpi live"><div class="label">Google Page 1</div><div class="value">${kwPage1}</div><div class="sub">keywords in positions 1–10</div></div>
+        <div class="kpi live"><div class="label">Top 3</div><div class="value">${kwTop3}</div><div class="sub">${kwNum1} at position #1</div></div>
+        <div class="kpi"><div class="label">Avg Position</div><div class="value">${kwAvg}</div><div class="sub">lower is better</div></div>
+        <div class="kpi rank"><div class="label">Ranking Posts This Period</div><div class="value">${twRankings}</div><div class="sub">posted this bi-weekly period · prev: ${lwRankings}</div></div>
+        <div class="kpi" style="border:1px dashed #d1d5db"><div class="label">LLM Visibility</div><div class="value" style="color:#d1d5db">—</div><div class="sub">not tracked yet · tool being evaluated</div></div>
+      </div>
+
+      ${kwCount ? `<div class="rank-table-wrap"><table class="rank-table">
+        <thead><tr><th>Keyword</th><th>Brand</th><th>Current Position</th><th>Best</th><th>Posted</th><th>Links</th></tr></thead>
+        <tbody>${kwList.map(k => `<tr>
+          <td style="font-weight:600;color:#374151">${k.keyword}</td>
+          <td>${k.brand}</td>
+          <td><span class="rank-pos" style="background:${posColor(k.pos)}22;color:${posColor(k.pos)}">#${k.pos}</span></td>
+          <td style="color:#6b7280">#${k.best}</td>
+          <td style="color:#6b7280">${k.date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</td>
+          <td style="white-space:nowrap">${k.link ? `<a class="rank-link" href="${k.link}" target="_blank">🔗 Post</a> ` : ''}<a class="rank-link" style="color:#3b82f6" href="https://www.google.com/search?q=${encodeURIComponent(k.keyword)}" target="_blank">🔍 Google</a></td>
+        </tr>`).join('')}</tbody></table></div>`
+      : '<p class="no-data">No Google rankings recorded for this filter yet.</p>'}
+
+      <div style="margin-top:14px;padding:10px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e">
+        ℹ️ <strong>${rankRowsTotal}</strong> of ${total.toLocaleString()} entries in this filter currently have a Google ranking in Column J (updated by the Monday ranking script). LLM visibility will appear here once a tracking tool is chosen.
+      </div>
+    </div>
+
+    <h2 style="font-size:13px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.6px;margin:8px 0 12px">Supporting activity metrics</h2>
     <div class="kpis">
       <div class="kpi"><div class="label">Total Entries</div><div class="value">${total.toLocaleString()}</div><div class="sub">${posts.toLocaleString()} posts · ${comments.toLocaleString()} comments</div></div>
       <div class="kpi live"><div class="label">Currently Live</div><div class="value">${live.toLocaleString()}</div><div class="sub">${liveRate}% survival rate</div></div>
       <div class="kpi live"><div class="label">Auto Status Live</div><div class="value">${autoLive.toLocaleString()}</div><div class="sub">${total ? Math.round(autoLive/total*100) : 0}% auto-detected live</div></div>
       <div class="kpi removed"><div class="label">Removed</div><div class="value">${removed.toLocaleString()}</div><div class="sub">${Math.round(removed/total*100)}% removal rate</div></div>
       ${other > 0 ? `<div class="kpi"><div class="label">Other Status</div><div class="value" style="color:#f59e0b">${other.toLocaleString()}</div><div class="sub">see breakdown below</div></div>` : ''}
-      <div class="kpi rank"><div class="label">Ranking Mentions</div><div class="value">${rankings.length}</div><div class="sub">unique ranking entries</div></div>
       <div class="kpi" style="cursor:pointer" onclick="document.getElementById('brandListCard').style.display=document.getElementById('brandListCard').style.display==='none'?'block':'none'">
         <div class="label">Brands Active</div>
         <div class="value">${Object.keys(brandMap).length}</div>
@@ -923,7 +978,8 @@ function render() {
     </div>
   `;
 
-  // --- Progress Over Time chart ---  if (typeof Chart === 'undefined') { console.warn('Chart.js not loaded'); return; }
+  // --- Progress Over Time chart ---
+  if (typeof Chart === 'undefined') { console.warn('Chart.js not loaded, skipping charts'); return; }
   const pCtx = document.getElementById('progressChart').getContext('2d');
   const progLabels = sortedPeriods.map(getPeriodLabel);
   const survivalRates = sortedPeriods.map(k => periodMap[k].total ? Math.round(periodMap[k].live / periodMap[k].total * 100) : 0);
