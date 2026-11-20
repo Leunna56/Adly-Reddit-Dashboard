@@ -745,6 +745,7 @@ function render() {
     <div class="card" style="margin-bottom:24px;border-left:4px solid #10b981">
       <h2 style="margin:0">🏆 Search &amp; AI Rankings — Primary Goal <span class="tip" title="The #1 metric for the Reddit program: do our Reddit threads show up on Google and in AI answers for our brand keywords and target search terms? Post counts below are supporting detail only.">ℹ️</span></h2>
       <div style="font-size:12px;color:#9ca3af;margin:4px 0 16px">Google position per keyword from the Google Ranking column (Column J), refreshed by the ranking script every Monday · respects the brand and date filters above</div>
+      <div style="font-size:12px;color:#6b7280;margin:-8px 0 16px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px">📌 <strong>One row per unique keyword</strong> — if the same keyword appears on multiple posts, only the most recent position is shown here. The full per-post list is in the Google Ranking Checker table further down the page.</div>
 
       <div class="kpis" style="margin-bottom:18px">
         <div class="kpi rank"><div class="label">Keywords Ranking</div><div class="value">${kwCount}</div><div class="sub">across ${kwBrands} brand${kwBrands===1?'':'s'}</div></div>
@@ -969,6 +970,7 @@ function render() {
 
     <div class="card" style="margin-bottom:24px">
       <h2>🔍 Google Ranking Checker <span class="tip" title="The ultimate goal. If your Reddit posts are showing up in Google search results for brand-related searches, that's direct SEO value. Track which brands are ranking and in which position.">ℹ️</span></h2>
+      <div style="font-size:12px;color:#6b7280;margin:-4px 0 14px;padding:8px 12px;background:#fafafa;border:1px solid #e5e7eb;border-radius:6px">📋 <strong>One row per post/entry</strong> — every individual post or comment that has a Google ranking recorded in Column J, including duplicates for the same keyword. For a deduplicated view showing the best position per keyword, see the <strong>Search &amp; AI Rankings</strong> section at the top of the dashboard.</div>
       <div class="rank-table-wrap"><div id="rankingsList"></div></div>
     </div>
 
