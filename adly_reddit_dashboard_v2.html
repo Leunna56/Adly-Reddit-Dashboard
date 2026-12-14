@@ -213,13 +213,24 @@ function renderAIMonitor() {
 
   // ---- Headline: avg position of brand site ----
   const hl = A.headline.filter(h => inSel(h[0]));
-  const posTxt = v => (v == null ? '>20' : v);
+  const posLbl = v => (v == null ? '<span class="aim-muted">not in top 20</span>' : `<strong>#${v}</strong>`);
+  const termLine = t => `<div style="margin:2px 0"><span class="aim-term">${aimEsc(t[0])}</span> ${posLbl(t[1])} desktop · ${posLbl(t[2])} mobile</div>`;
   const hlRows = hl.map(([b, avg, prev, terms]) => {
     const diff = prev == null ? null : Math.round((avg - prev) * 10) / 10;
-    const vs = diff == null ? '<span class="aim-muted">new</span>' : diff > 0 ? `<span class="aim-down">▼ ${diff}</span>` : diff < 0 ? `<span class="aim-up">▲ ${Math.abs(diff)}</span>` : '<span class="aim-flat">±0</span>';
+    const vs = diff == null ? '<span class="aim-muted">new</span>'
+      : diff > 0 ? `<span class="aim-down">Worse by ${diff}</span>`
+      : diff < 0 ? `<span class="aim-up">Better by ${Math.abs(diff)}</span>`
+      : '<span class="aim-flat">No change</span>';
+    const brandT = terms[0];
+    const svc = terms.slice(1);
+    const svcIn = svc.filter(t => t[1] != null || t[2] != null).length;
+    const brandCell = brandT ? termLine(brandT) : '<span class="aim-muted">–</span>';
+    const svcCell = svc.length
+      ? `<div style="font-weight:700;color:${svcIn ? '#10b981' : '#ef4444'}">${svcIn} of ${svc.length} in top 20</div>${svc.map(termLine).join('')}`
+      : '<span class="aim-muted">No service term tracked</span>';
     return `<tr><td style="font-weight:600">${aimEsc(b)}${groupOf[b] === 'baseline' ? ' <span class="aim-tag">base</span>' : ''}</td>
-      <td style="font-weight:800;font-size:14px;color:${avg <= 3 ? '#10b981' : avg <= 10 ? '#f59e0b' : '#6b7280'}">${avg}</td><td>${vs}</td>
-      <td>${terms.map(t => `<span class="aim-term">${aimEsc(t[0])}</span> ${posTxt(t[1])} / ${posTxt(t[2])}`).join('<br>')}</td></tr>`;
+      <td>${brandCell}</td><td>${svcCell}</td>
+      <td style="font-weight:800;font-size:14px;color:${avg <= 3 ? '#10b981' : avg <= 10 ? '#f59e0b' : '#6b7280'}">${avg}</td><td style="white-space:nowrap">${vs}</td></tr>`;
   }).join('');
 
   // ---- Brand x engine ----
@@ -303,14 +314,16 @@ function renderAIMonitor() {
     </div>
   </div>
 
-  <div class="aim-grid2" style="margin-bottom:24px">
-    <div class="card"><h2>📍 Headline: average Google position of each brand's own site <span class="tip" title="Nate's suggested headline number. Averaged over the brand name and its core service term, desktop + mobile. Not in the top 20 counts as 21. Lower is better.">ℹ️</span></h2>
-      <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Brand name + core service term, desktop / mobile. Not in top 20 counts as 21. Lower is better.</div>
-      <div class="rank-table-wrap" style="max-height:420px"><table class="rank-table"><thead><tr><th>Brand</th><th>Avg</th><th>vs prev</th><th>Terms (desktop / mobile)</th></tr></thead><tbody>${hlRows}</tbody></table></div></div>
-    <div class="card"><h2>🧭 Where our threads show up, by brand <span class="tip" title="Share of each brand's tracked checks where one of OUR threads ranks (Google top 20) or is cited (AI engines).">ℹ️</span></h2>
-      <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Share of each brand's checks where our thread ranks or is cited. “base” = baseline brand.</div>
-      <div class="rank-table-wrap" style="max-height:420px"><table class="rank-table"><thead><tr><th>Brand</th>${AIM_ENGINES.map(([, l]) => `<th style="text-align:center">${l}</th>`).join('')}</tr></thead><tbody>${beRows}</tbody></table></div></div>
-  </div>
+  <div class="card" style="margin-bottom:24px"><h2>📍 Google position of each brand's own website <span class="tip" title="Where the brand's own site ranks on Google (US) for its brand name and for its core service search. The monitor only checks the top 20 results.">ℹ️</span></h2>
+    <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px;line-height:1.6">
+      <strong>Brand name search</strong> = people who already know us (e.g. “subdelete”). <strong>Service searches</strong> = new people looking for what we sell (e.g. “cancel subscriptions for me”), the searches Reddit work is meant to win.<br>
+      <strong>Combined</strong> = Nate's single headline number: the average of all of these positions, desktop and mobile. Anything not in the top 20 counts as 21, so it moves only when a search breaks into the top 20. Lower is better. “vs last run” compares with the previous weekly run.
+    </div>
+    <div class="rank-table-wrap" style="max-height:460px"><table class="rank-table"><thead><tr><th>Brand</th><th>Brand name search</th><th>Service searches</th><th>Combined (Nate's)</th><th>vs last run</th></tr></thead><tbody>${hlRows}</tbody></table></div></div>
+
+  <div class="card" style="margin-bottom:24px"><h2>🧭 Where our threads show up, by brand <span class="tip" title="Share of each brand's tracked checks where one of OUR threads ranks (Google top 20) or is cited (AI engines).">ℹ️</span></h2>
+    <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Share of each brand's checks where our thread ranks or is cited. “base” = baseline brand.</div>
+    <div class="rank-table-wrap" style="max-height:420px"><table class="rank-table"><thead><tr><th>Brand</th>${AIM_ENGINES.map(([, l]) => `<th style="text-align:center">${l}</th>`).join('')}</tr></thead><tbody>${beRows}</tbody></table></div></div>
 
   <div class="card" style="margin-bottom:24px"><h2>⚖️ Effort vs payoff <span class="tip" title="Are the threads we post turning into visibility? Live = in our thread list. Visible = ranking or cited in this run. Not cited = live threads that showed up nowhere.">ℹ️</span></h2>
     ${flagged.length ? `<div class="aim-note aim-red">⚠️ <strong>${flagged.map(aimEsc).join(', ')}</strong>: 20+ live threads but under 5% of them show up on Google or in AI answers.</div>` : ''}
