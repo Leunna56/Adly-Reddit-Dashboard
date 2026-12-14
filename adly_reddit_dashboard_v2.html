@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adly Reddit Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js" crossorigin="anonymous"></script>
+<script src="data.js"></script>
+<script>document.write('<script src="ai_monitor.js?v=' + Date.now() + '"><\/script>');</script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.tip { cursor: help; font-size: 14px; margin-left: 6px; opacity: .7; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; }
+header { background: linear-gradient(135deg, #ff4500 0%, #ff6534 100%); color: white; padding: 20px 28px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+header h1 { font-size: 22px; font-weight: 700; }
+header span { opacity: .75; font-size: 13px; display: block; margin-top: 2px; }
+.load-btn { background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.5); padding: 9px 18px; border-radius: 8px; font-size: 13px; cursor: pointer; transition: background .15s; font-weight: 600; }
+.load-btn:hover { background: rgba(255,255,255,0.35); }
+#fileInput { display: none; }
+.controls { background: white; padding: 14px 28px; display: flex; gap: 16px; align-items: center; border-bottom: 1px solid #e5e7eb; flex-wrap: wrap; }
+.controls label { font-size: 13px; font-weight: 600; color: #6b7280; }
+select { padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #f9fafb; cursor: pointer; }
+input[type="date"] { padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #f9fafb; color: #374151; cursor: pointer; }
+.date-sep { color: #9ca3af; font-size: 13px; }
+.reset-btn { padding: 6px 12px; border: 1px solid #d1d5db; background: white; border-radius: 8px; font-size: 12px; cursor: pointer; color: #6b7280; }
+.reset-btn:hover { background: #f3f4f6; }
+.period-btns { display: flex; gap: 4px; }
+.period-btns button { padding: 7px 16px; border: 1px solid #d1d5db; background: white; border-radius: 8px; font-size: 13px; cursor: pointer; transition: all .15s; }
+.period-btns button.active { background: #ff4500; color: white; border-color: #ff4500; font-weight: 600; }
+.main { padding: 24px 28px; max-width: 1400px; }
+.empty-state { text-align: center; padding: 80px 20px; color: #9ca3af; }
+.empty-state .icon { font-size: 60px; margin-bottom: 16px; }
+.empty-state h2 { font-size: 20px; color: #6b7280; margin-bottom: 10px; font-weight: 700; }
+.empty-state p { font-size: 14px; max-width: 420px; margin: 0 auto 28px; line-height: 1.6; }
+.empty-state .cta { background: #ff4500; color: white; border: none; padding: 12px 28px; border-radius: 10px; font-size: 15px; cursor: pointer; font-weight: 600; }
+.empty-state .cta:hover { background: #e03d00; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.kpi { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+.kpi .label { font-size: 11px; color: #6b7280; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+.kpi .value { font-size: 32px; font-weight: 800; margin: 8px 0 4px; color: #111827; }
+.kpi .sub { font-size: 12px; color: #9ca3af; }
+.kpi.live .value { color: #10b981; }
+.kpi.removed .value { color: #ef4444; }
+.kpi.rank .value { color: #f59e0b; }
+.charts { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px; }
+.card { background: white; border-radius: 12px; padding: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+.card h2 { font-size: 15px; font-weight: 700; margin-bottom: 18px; color: #374151; }
+canvas { max-height: 260px; }
+.bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+.bs-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; }
+.bs-name { width: 130px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #374151; flex-shrink: 0; }
+.bs-bar { flex: 1; height: 18px; border-radius: 9px; overflow: hidden; display: flex; background: #f3f4f6; }
+.bs-live { background: #10b981; height: 100%; transition: width .4s; }
+.bs-removed { background: #f87171; height: 100%; transition: width .4s; }
+.bs-neutral { background: #93c5fd; height: 100%; }
+.bs-count { width: 70px; text-align: right; color: #6b7280; font-size: 11px; flex-shrink: 0; }
+.rank-item { display: flex; justify-content: space-between; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
+.rank-item:last-child { border-bottom: none; }
+.rank-text { flex: 1; color: #374151; line-height: 1.4; }
+.rank-badge { background: #fef3c7; color: #d97706; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; margin-left: 8px; }
+.no-data { color: #9ca3af; font-size: 13px; padding: 8px 0; }
+.rank-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rank-table th { text-align: left; padding: 8px 10px; background: #f9fafb; color: #6b7280; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: .5px; border-bottom: 1px solid #e5e7eb; }
+.rank-table td { padding: 9px 10px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+.rank-table tr:last-child td { border-bottom: none; }
+.rank-table tr:hover td { background: #fafafa; }
+.rank-link { color: #ff4500; text-decoration: none; font-weight: 600; white-space: nowrap; }
+.rank-link:hover { text-decoration: underline; }
+.rank-status-live   { color: #10b981; font-weight: 700; font-size: 11px; }
+.rank-status-removed { color: #ef4444; font-weight: 700; font-size: 11px; }
+.rank-pos { background: #fef3c7; color: #d97706; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.rank-none { color: #d1d5db; font-size: 11px; }
+.rank-table-wrap { max-height: 360px; overflow-y: auto; }
+@media (max-width: 900px) { .charts, .bottom { grid-template-columns: 1fr; } .main { padding: 16px; } }
+
+.aim-card { margin-bottom:24px; }
+.aim-note { font-size:12px; color:#374151; margin:10px 0 14px; padding:9px 12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; line-height:1.55; }
+.aim-snapshot { background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a; }
+.aim-amber { background:#fffbeb; border-color:#fde68a; color:#92400e; }
+.aim-red { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
+.aim-tiles { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); margin-bottom:18px; }
+.aim-tile { border:1px solid #f3f4f6; }
+.aim-tile .value { font-size:30px; }
+.aim-row { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:#6b7280; margin-top:4px; }
+.aim-dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; vertical-align:middle; }
+.aim-up { color:#10b981; font-weight:700; } .aim-down { color:#ef4444; font-weight:700; } .aim-flat { color:#9ca3af; font-weight:700; }
+.aim-muted { color:#9ca3af; }
+.aim-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.aim-tight { gap:14px; }
+.aim-h3 { font-size:13px; font-weight:700; color:#374151; margin:0 0 10px; }
+.aim-sub { font-size:12px; margin-bottom:6px; }
+.aim-change { display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:5px 0; border-bottom:1px solid #f3f4f6; color:#374151; }
+.aim-pill { display:inline-block; font-size:10px; font-weight:700; padding:1px 7px; border-radius:999px; white-space:nowrap; margin:1px 0; }
+.aim-tag { font-size:10px; color:#6b7280; background:#f3f4f6; border-radius:4px; padding:1px 5px; font-weight:600; }
+.aim-term { font-size:11px; background:#f3f4f6; border-radius:4px; padding:1px 6px; color:#4b5563; }
+.aim-neg { font-size:10px; font-weight:700; color:#b91c1c; background:#fee2e2; border-radius:999px; padding:1px 7px; }
+tr.aim-flag td { background:#fef2f2; }
+@media (max-width: 900px) { .aim-grid2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🚀 Adly Reddit Dashboard</h1>
+    <span id="fileLabel">Post &amp; Comment Performance Tracker</span>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <button class="load-btn" onclick="fetchFromSheets()">🔄 Refresh Data</button>
+    <span id="syncStatus" style="font-size:12px;opacity:.85"></span>
+  </div>
+  <button class="load-btn" onclick="document.getElementById('fileInput').click()">📂 Load CSV</button>
+  <input type="file" id="fileInput" accept=".csv" onchange="handleFile(event)">
+</header>
+
+<div class="controls" id="controls" style="display:none">
+  <label>Brand</label>
+  <select id="brandSel" onchange="render()"><option value="">All Brands</option></select>
+  <label>Period</label>
+  <div class="period-btns">
+    <button id="btn-weekly" onclick="setPeriod('weekly')">Weekly</button>
+    <button id="btn-monthly" onclick="setPeriod('monthly')">Monthly</button>
+    <button id="btn-all" class="active" onclick="setPeriod('all')">All Time</button>
+  </div>
+  <label>From</label>
+  <input type="date" id="dateFrom" autocomplete="off" onchange="render()">
+  <span class="date-sep">→</span>
+  <input type="date" id="dateTo" autocomplete="off" onchange="render()">
+  <button class="reset-btn" onclick="resetDates()">Reset</button>
+</div>
+
+<div class="main" id="main">
+  <div class="empty-state" id="emptyState">
+    <div class="icon">⏳</div>
+    <h2>Loading data…</h2>
+    <p>Fetching latest data from Google Sheets.</p>
+  </div>
+</div>
+
+<script>
+// ===== AI Search Monitor sections (data: ai_monitor.js -> window.AI_MONITOR) =====
+const AIM_ENGINES = [
+  ['google', 'Google', '#3b82f6'],
+  ['ai_overview', 'AI Overview', '#f97316'],
+  ['chatgpt', 'ChatGPT', '#10b981'],
+  ['gemini', 'Gemini', '#eab308'],
+  ['perplexity', 'Perplexity', '#ec4899'],
+];
+const AIM_MAP = { 'RT': 'Rapid Translate', 'rewritely.io': 'Rewritely', 'cloutify.ai': 'Cloutify', 'TD/TE': 'Tweet Delete' };
+function aimBrandFor(dashBrand) {
+  if (!dashBrand) return '';
+  if (AIM_MAP[dashBrand]) return AIM_MAP[dashBrand];
+  if (/^subdelete/i.test(dashBrand)) return 'Subdelete';
+  const A = window.AI_MONITOR;
+  const hit = A && A.brands.find(b => b[0].toLowerCase() === dashBrand.toLowerCase());
+  return hit ? hit[0] : null; // null = not tracked by the monitor
+}
+const aimEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const aimPct = x => (x == null || isNaN(x) ? '–' : Math.round(x * 100) + '%');
+const aimFmtDate = s => { const d = new Date(s + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+const AIM_NEG = /scam|fraud|avoid|fake|warning|do not|don't|ruined|stay away|taking money|mistake|damaging|sucks|allert|alert/i;
+
+function aimEngineStats(A, brands) {
+  const out = {};
+  AIM_ENGINES.forEach(([e]) => {
+    const t = [0, 0, 0, 0, 0, 0, 0, 0];
+    brands.forEach(b => { const s = A.be[b] && A.be[b][e]; if (s) s.forEach((v, i) => { t[i] += v || 0; }); });
+    const n = t[0];
+    out[e] = n ? { n, ours: t[1] / n, prev: t[2] / n, reddit: t[3] / n, prevReddit: t[4] / n, site: t[5] / n, present: t[6] / n, mention: t[7] / n } : null;
+  });
+  return out;
+}
+
+function renderAIMonitor() {
+  const host = document.getElementById('aimSection');
+  if (!host) return;
+  const A = window.AI_MONITOR;
+  if (!A) {
+    host.innerHTML = `<div class="card aim-card" style="border-left:4px solid #f59e0b"><h2>🏆 Search &amp; AI Visibility — Primary Goal</h2><p class="no-data">The AI Search Monitor data file (ai_monitor.js) didn't load. Try refreshing the page.</p></div>`;
+    return;
+  }
+  const dashBrand = document.getElementById('brandSel').value;
+  const mapped = aimBrandFor(dashBrand);
+  const allBrands = A.brands.map(b => b[0]);
+  const sel = mapped ? [mapped] : allBrands;
+  const inSel = b => (Array.isArray(b) ? b.some(x => sel.includes(x)) : sel.includes(b));
+  const groupOf = Object.fromEntries(A.brands.map(b => [b[0], b[1]]));
+  const stats = aimEngineStats(A, sel);
+  const runDate = aimFmtDate(A.run.date);
+  const ageDays = Math.floor((Date.now() - new Date(A.run.date + 'T12:00:00').getTime()) / 86400000);
+  const engLabel = Object.fromEntries(AIM_ENGINES.map(([k, l]) => [k, l]));
+  const engColor = Object.fromEntries(AIM_ENGINES.map(([k, , c]) => [k, c]));
+  const pill = e => `<span class="aim-pill" style="background:${engColor[e] || '#9ca3af'}1f;color:${engColor[e] || '#6b7280'}">${engLabel[e] || e}</span>`;
+
+  const filterNote = dashBrand && mapped === null
+    ? `<div class="aim-note aim-amber">“${aimEsc(dashBrand)}” isn't tracked by the AI Search Monitor, so these sections show all tracked brands.</div>`
+    : dashBrand ? `<div class="aim-note">Showing <strong>${aimEsc(mapped)}</strong> (brand filter above). The date filter doesn't apply here: these numbers come from the weekly monitor run.</div>` : '';
+
+  // ---- Engine tiles ----
+  const tiles = AIM_ENGINES.map(([e, label, color]) => {
+    const s = stats[e];
+    if (!s) return `<div class="kpi aim-tile"><div class="label"><span class="aim-dot" style="background:${color}"></span>${label}</div><div class="value" style="color:#d1d5db">–</div><div class="sub">not checked for this brand</div></div>`;
+    const d = Math.round((s.ours - s.prev) * 100);
+    const dr = Math.round((s.reddit - s.prevReddit) * 100);
+    const extra = e === 'google' ? ['Brand site ranks', s.site] : e === 'ai_overview' ? ['AI Overview shown', s.present] : ['Brand mentioned', s.mention];
+    return `<div class="kpi aim-tile">
+      <div class="label"><span class="aim-dot" style="background:${color}"></span>${label}</div>
+      <div class="value">${aimPct(s.ours)}</div>
+      <div class="aim-row"><span>${e === 'google' ? 'our threads in top 20' : 'our threads cited'}</span><span class="${d > 0 ? 'aim-up' : d < 0 ? 'aim-down' : 'aim-flat'}">${d > 0 ? '▲' : d < 0 ? '▼' : '±'} ${Math.abs(d)} pts</span></div>
+      <div class="aim-row"><span>any Reddit thread</span><span>${aimPct(s.reddit)} <span class="aim-muted">(${dr >= 0 ? '+' : ''}${dr})</span></span></div>
+      <div class="aim-row"><span>${extra[0]}</span><span>${aimPct(extra[1])}</span></div>
+    </div>`;
+  }).join('');
+
+  // ---- Headline: avg position of brand site ----
+  const hl = A.headline.filter(h => inSel(h[0]));
+  const posTxt = v => (v == null ? '>20' : v);
+  const hlRows = hl.map(([b, avg, prev, terms]) => {
+    const diff = prev == null ? null : Math.round((avg - prev) * 10) / 10;
+    const vs = diff == null ? '<span class="aim-muted">new</span>' : diff > 0 ? `<span class="aim-down">▼ ${diff}</span>` : diff < 0 ? `<span class="aim-up">▲ ${Math.abs(diff)}</span>` : '<span class="aim-flat">±0</span>';
+    return `<tr><td style="font-weight:600">${aimEsc(b)}${groupOf[b] === 'baseline' ? ' <span class="aim-tag">base</span>' : ''}</td>
+      <td style="font-weight:800;font-size:14px;color:${avg <= 3 ? '#10b981' : avg <= 10 ? '#f59e0b' : '#6b7280'}">${avg}</td><td>${vs}</td>
+      <td>${terms.map(t => `<span class="aim-term">${aimEsc(t[0])}</span> ${posTxt(t[1])} / ${posTxt(t[2])}`).join('<br>')}</td></tr>`;
+  }).join('');
+
+  // ---- Brand x engine ----
+  const beRows = allBrands.filter(b => inSel(b)).map(b => {
+    const st = aimEngineStats(A, [b]);
+    return `<tr><td style="font-weight:600">${aimEsc(b)}${groupOf[b] === 'baseline' ? ' <span class="aim-tag">base</span>' : ''}</td>${AIM_ENGINES.map(([e]) => {
+      const v = st[e] ? st[e].ours : null;
+      const bg = v == null ? 'transparent' : v === 0 ? '#f9fafb' : `rgba(16,185,129,${Math.min(0.12 + v * 0.8, 0.9)})`;
+      return `<td style="text-align:center;background:${bg};color:${v >= 0.5 ? '#fff' : '#374151'};font-weight:${v ? 700 : 400}">${aimPct(v)}</td>`;
+    }).join('')}</tr>`;
+  }).join('');
+
+  // ---- Wins and losses ----
+  const ch = A.changes.filter(c => inSel(c[0]));
+  const gained = ch.filter(c => c[3] === 'gained');
+  const lost = ch.filter(c => c[3] === 'lost');
+  const chList = (arr, cls) => arr.length ? arr.map(c => `<div class="aim-change ${cls}"><span>${aimEsc(c[2])}</span><span>${pill(c[1])} <span class="aim-muted">${aimEsc(c[0])}</span></span></div>`).join('') : '<p class="no-data">None this run.</p>';
+
+  // ---- Effort vs payoff ----
+  const tb = A.threads_by_brand;
+  const effortRows = Object.keys(tb).filter(b => inSel(b)).sort((a, b) => tb[b].active - tb[a].active).map(b => {
+    const t = tb[b];
+    const rate = t.active ? t.visible_now / t.active : 0;
+    const flag = t.active >= 20 && rate < 0.05;
+    return `<tr${flag ? ' class="aim-flag"' : ''}><td style="font-weight:600">${aimEsc(b)}${flag ? ' ⚠️' : ''}</td><td>${t.active}</td>
+      <td><strong>${t.visible_now}</strong> <span class="aim-muted">(${aimPct(rate)})</span></td>
+      <td>${A.not_cited[b] || 0}</td><td style="color:${t.removed_listed ? '#ef4444' : '#9ca3af'}">${t.removed_listed || '–'}</td></tr>`;
+  }).join('');
+  const flagged = Object.keys(tb).filter(b => inSel(b) && tb[b].active >= 20 && tb[b].visible_now / tb[b].active < 0.05);
+
+  const subs = A.subreddits.filter(s => s[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  const subRows = subs.map(s => `<tr><td style="font-weight:600">r/${aimEsc(s[0])}</td><td>${s[1]}</td><td>${s[2] || '–'}</td><td>${s[3] || '–'}</td>
+      <td style="color:${s[5] >= 0.25 ? '#ef4444' : '#374151'};font-weight:${s[5] >= 0.25 ? 700 : 400}">${s[5] == null ? '–' : aimPct(s[5])}</td><td>${s[6] || '–'}</td></tr>`).join('');
+
+  // ---- Where to comment next ----
+  const opps = A.opportunities.filter(o => inSel(o[3])).slice(0, 15);
+  const oppRows = opps.map(o => {
+    const neg = AIM_NEG.test(o[0]);
+    return `<tr><td><a class="rank-link" style="white-space:normal" href="${aimEsc(o[1])}" target="_blank">${aimEsc(o[0])}</a>${neg ? ' <span class="aim-neg">Negative</span>' : ''}<div class="aim-muted" style="font-size:11px;margin-top:2px">${o[8].map(aimEsc).join(' · ')}</div></td>
+      <td>r/${aimEsc(o[2])}</td><td>${o[3].map(aimEsc).join(', ')}</td><td>${o[4] == null ? '–' : '#' + o[4]}</td><td style="font-weight:700">${o[5]}</td><td>${o[6].map(pill).join(' ')}</td></tr>`;
+  }).join('');
+  const negCount = A.opportunities.filter(o => inSel(o[3]) && AIM_NEG.test(o[0]) && (o[4] === 1 || o[5] >= 5)).length;
+
+  // ---- Our most-cited threads ----
+  const top = A.top_threads.filter(t => inSel(t[4])).slice(0, 10);
+  const topRows = top.map(t => `<tr><td><a class="rank-link" style="white-space:normal" href="${aimEsc(t[1])}" target="_blank">${aimEsc(t[0])}</a></td><td style="font-weight:700">${t[2]}</td><td>${t[3].map(pill).join(' ')}</td><td>${t[4].map(aimEsc).join(', ')}</td></tr>`).join('');
+
+  // ---- Results: traffic ----
+  const tr = A.traffic.brands.filter(t => inSel(t[0]));
+  const chg = (n, p) => { if (!p) return n ? '<span class="aim-muted">new</span>' : '<span class="aim-flat">±0</span>'; const c = Math.round((n - p) / p * 100); return `<span class="${c > 0 ? 'aim-up' : c < 0 ? 'aim-down' : 'aim-flat'}">${c > 0 ? '+' : ''}${c}%</span>`; };
+  const trRows = tr.map(t => t[1] ? `<tr><td style="font-weight:600">${aimEsc(t[0])}</td><td style="font-weight:700">${(t[2] || 0).toLocaleString()}</td><td>${chg(t[2], t[3])}</td>
+      <td class="aim-muted">${(t[4] || []).map(x => `${aimEsc(x[0])} ${x[1]}`).join(' · ') || '–'}</td><td style="font-weight:700">${(t[5] || 0).toLocaleString()}</td><td>${chg(t[5], t[6])}</td></tr>`
+    : `<tr><td style="font-weight:600">${aimEsc(t[0])}</td><td colspan="5" class="aim-muted">No GA4 access yet</td></tr>`).join('');
+  const aiTot = tr.reduce((s, t) => s + (t[2] || 0), 0), rdTot = tr.reduce((s, t) => s + (t[5] || 0), 0);
+
+  // ---- Competitors + X ----
+  const comp = A.competitors.filter(c => inSel(c[0]));
+  const compRows = comp.map(c => `<tr><td style="font-weight:600">${aimEsc(c[0])}</td><td>${c[1]}</td><td style="font-weight:700">${aimPct(c[2])}</td>
+      <td>${c[3].length ? c[3].map(x => `${aimEsc(x[0])} ${aimPct(x[1])}`).join(' · ') : '<span class="aim-muted">none named</span>'}</td>
+      <td class="aim-muted">${c[4].map(x => `${aimEsc(x[0])} ${aimPct(x[1])}`).join(' · ') || '–'}</td></tr>`).join('');
+  const X = A.xposts;
+
+  host.innerHTML = `
+  <div class="card aim-card" style="border-left:4px solid #10b981">
+    <h2 style="margin:0">🏆 Search &amp; AI Visibility — Primary Goal <span class="tip" title="Nate's #1 metric: do OUR Reddit threads show up on Google and in AI answers (AI Overviews, ChatGPT, Gemini, Perplexity) for our brand keywords and target search terms?">ℹ️</span></h2>
+    <div class="aim-note aim-snapshot">
+      📸 <strong>Snapshot from Vova's AI Search Monitor, run of ${runDate}.</strong> ${aimEsc(A.settings.location || '')} · Google desktop + mobile · AI prompts ${aimEsc(A.settings.llm_runs || '')}.
+      Until Vova adds a weekly tab to the Adly Reddit Project Google Sheet, these sections use this snapshot. It's refreshed automatically every Monday after his run.
+      ${ageDays > 8 ? `<br><strong style="color:#b45309">⚠️ This snapshot is ${ageDays} days old: the weekly refresh may have been missed.</strong>` : ''}
+    </div>
+    ${filterNote}
+    <div class="kpis aim-tiles">${tiles}</div>
+    <div class="aim-grid2">
+      <div><h3 class="aim-h3">Visibility over time <span class="aim-muted">(all brands, our threads)</span></h3><canvas id="aimTrend" style="max-height:220px"></canvas></div>
+      <div><h3 class="aim-h3">This run vs last run</h3>
+        <div class="aim-grid2 aim-tight">
+          <div><div class="aim-sub aim-up">▲ Gained (${gained.length})</div><div style="max-height:260px;overflow-y:auto">${chList(gained, 'aim-gain')}</div></div>
+          <div><div class="aim-sub aim-down">▼ Lost (${lost.length})</div><div style="max-height:260px;overflow-y:auto">${chList(lost, 'aim-loss')}</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="aim-grid2" style="margin-bottom:24px">
+    <div class="card"><h2>📍 Headline: average Google position of each brand's own site <span class="tip" title="Nate's suggested headline number. Averaged over the brand name and its core service term, desktop + mobile. Not in the top 20 counts as 21. Lower is better.">ℹ️</span></h2>
+      <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Brand name + core service term, desktop / mobile. Not in top 20 counts as 21. Lower is better.</div>
+      <div class="rank-table-wrap" style="max-height:420px"><table class="rank-table"><thead><tr><th>Brand</th><th>Avg</th><th>vs prev</th><th>Terms (desktop / mobile)</th></tr></thead><tbody>${hlRows}</tbody></table></div></div>
+    <div class="card"><h2>🧭 Where our threads show up, by brand <span class="tip" title="Share of each brand's tracked checks where one of OUR threads ranks (Google top 20) or is cited (AI engines).">ℹ️</span></h2>
+      <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Share of each brand's checks where our thread ranks or is cited. “base” = baseline brand.</div>
+      <div class="rank-table-wrap" style="max-height:420px"><table class="rank-table"><thead><tr><th>Brand</th>${AIM_ENGINES.map(([, l]) => `<th style="text-align:center">${l}</th>`).join('')}</tr></thead><tbody>${beRows}</tbody></table></div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px"><h2>⚖️ Effort vs payoff <span class="tip" title="Are the threads we post turning into visibility? Live = in our thread list. Visible = ranking or cited in this run. Not cited = live threads that showed up nowhere.">ℹ️</span></h2>
+    ${flagged.length ? `<div class="aim-note aim-red">⚠️ <strong>${flagged.map(aimEsc).join(', ')}</strong>: 20+ live threads but under 5% of them show up on Google or in AI answers.</div>` : ''}
+    <div class="aim-grid2">
+      <div><h3 class="aim-h3">By brand</h3><div class="rank-table-wrap" style="max-height:380px"><table class="rank-table"><thead><tr><th>Brand</th><th>Live threads</th><th>Visible</th><th>Not cited</th><th>Removed</th></tr></thead><tbody>${effortRows}</tbody></table></div></div>
+      <div><h3 class="aim-h3">By subreddit <span class="aim-muted">(top 15 by our threads)</span></h3><div class="rank-table-wrap" style="max-height:380px"><table class="rank-table"><thead><tr><th>Subreddit</th><th>Our threads</th><th>Visible</th><th>Citations</th><th>Removed 90d</th><th>Other threads ranking</th></tr></thead><tbody>${subRows}</tbody></table></div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px"><h2>💬 Where to comment next <span class="tip" title="Reddit threads that rank on Google or get cited by AI for our keywords, but aren't ours. Sorted by AI citations, then Google position.">ℹ️</span></h2>
+    <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Threads that aren't ours but rank or get cited for our keywords. ${A.opportunities_total} in this run; top 15 shown${dashBrand ? ' for this brand' : ''}.${negCount ? ` <strong style="color:#b91c1c">${negCount} negative thread${negCount === 1 ? '' : 's'} rank #1 or get cited 5+ times.</strong>` : ''}</div>
+    <div class="rank-table-wrap" style="max-height:460px"><table class="rank-table"><thead><tr><th>Thread</th><th>Subreddit</th><th>Brand</th><th>Google</th><th>AI cites</th><th>Engines</th></tr></thead><tbody>${oppRows || '<tr><td colspan="6" class="no-data">None for this brand.</td></tr>'}</tbody></table></div>
+  </div>
+
+  <div class="aim-grid2" style="margin-bottom:24px">
+    <div class="card"><h2>⭐ Our most-cited threads</h2>
+      <div class="rank-table-wrap" style="max-height:380px"><table class="rank-table"><thead><tr><th>Thread</th><th>Cites</th><th>Engines</th><th>Brand</th></tr></thead><tbody>${topRows || '<tr><td colspan="4" class="no-data">None of our threads were cited for this brand.</td></tr>'}</tbody></table></div></div>
+    <div class="card"><h2>📈 Results: visits from AI assistants and Reddit <span class="tip" title="Google Analytics sessions for the week, vs the week before. AI = ChatGPT, Gemini, Perplexity, Claude, Copilot, Meta AI and other assistants. Reddit = organic referrals, Reddit ads excluded.">ℹ️</span></h2>
+      <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">GA4 sessions, week of ${aimFmtDate(A.traffic.start)} to ${aimFmtDate(A.traffic.end)}, vs the week before. Total: <strong>${aiTot.toLocaleString()}</strong> from AI assistants, <strong>${rdTot.toLocaleString()}</strong> from Reddit.</div>
+      <div class="rank-table-wrap" style="max-height:380px"><table class="rank-table"><thead><tr><th>Brand</th><th>AI visits</th><th>vs prev</th><th>Top AI sources</th><th>Reddit visits</th><th>vs prev</th></tr></thead><tbody>${trRows}</tbody></table></div>
+      <div class="aim-muted" style="font-size:12px;margin-top:10px">PaymentKit search and site detail: <a class="rank-link" href="https://datastudio.google.com/u/0/reporting/1b33a727-2680-4048-88bc-f749fa416497/page/p_ia1qr07xkd" target="_blank">Data Studio report</a></div></div>
+  </div>
+
+  <div class="aim-grid2" style="margin-bottom:24px">
+    <div class="card"><h2>🥊 Competitors named in AI answers</h2>
+      <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Share of each brand's AI answers naming the brand vs competitors. “Also named” = rivals not on our list yet.</div>
+      <div class="rank-table-wrap" style="max-height:380px"><table class="rank-table"><thead><tr><th>Brand</th><th>Answers</th><th>Brand named</th><th>Competitors</th><th>Also named</th></tr></thead><tbody>${compRows}</tbody></table></div></div>
+    <div class="card"><h2>𝕏 X posts in Google and AI answers</h2>
+      <div class="kpis" style="margin-bottom:10px">
+        <div class="kpi"><div class="label">Our X posts / accounts cited</div><div class="value" style="color:${X.ours ? '#10b981' : '#9ca3af'}">${X.ours}</div><div class="sub">previous run: ${X.ours_prev == null ? '–' : X.ours_prev}</div></div>
+        <div class="kpi"><div class="label">X citations, any account</div><div class="value">${X.any}</div><div class="sub">for our keywords and prompts</div></div>
+        <div class="kpi"><div class="label">Posts tracked</div><div class="value">${(X.posts || 0).toLocaleString()}</div><div class="sub">${X.accounts} accounts</div></div>
+      </div>
+      <div class="aim-muted" style="font-size:12px">From the X Post Tracker sheet, checked against Google (including the X carousel) and AI citations. The brand filter doesn't apply here.</div></div>
+  </div>`;
+
+  // Trend chart
+  const ctx = document.getElementById('aimTrend');
+  if (ctx && window.Chart) {
+    destroyChart(window._aimTrend);
+    window._aimTrend = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: A.trend.map(t => aimFmtDate(t[0]).replace(/, \d{4}$/, '')),
+        datasets: AIM_ENGINES.map(([, label, color], i) => ({ label, data: A.trend.map(t => Math.round(t[i + 1][0] * 1000) / 10), borderColor: color, backgroundColor: color, tension: .3, pointRadius: 3 })),
+      },
+      options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}%` } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: v => v + '%' } } } },
+    });
+  }
+}
+
+const SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTRP0EvIKMSCTCL3T_HOki2JoBfB5xqT4GbJlNhkpc81xqtCmEiqDNLT8UgvkhYOYJX-JINFjNYfTZg/pub?gid=900917657&single=true&output=csv';
+
+let RAW = [];
+let period = 'all';
+let trendChart, brandChart, lrChart;
+let biWeekOffset = 0; // 0 = most recent 14 days, 1 = previous, etc.
+
+function formatDateRange(start, end) {
+  const opts = { month: 'short', day: 'numeric', year: 'numeric' };
+  return start.toLocaleDateString('en-US', opts) + ' – ' + end.toLocaleDateString('en-US', opts);
+}
+
+function shiftBiWeek(dir) {
+  biWeekOffset += dir;
+  if (biWeekOffset < 0) biWeekOffset = 0;
+  render();
+}
+
+function loadEmbedded() {
+  if (typeof EMBEDDED_DATA === 'undefined' || !EMBEDDED_DATA.length) return false;
+  RAW = EMBEDDED_DATA.map(r => {
+    const date = parseDate(r.dt);
+    if (!date) return null;
+    return { date, dateStr:r.dt, link:r.lk||'', subreddit:r.sr||'', type:r.tp||'',
+             brand:r.br||'', postedBy:r.pb||'', commentedBy:r.cb||'',
+             status:r.st||'', autoStatus:r.as||'', ranking:r.rk||'' };
+  }).filter(Boolean);
+  const brands = [...new Set(RAW.map(r=>r.brand).filter(Boolean))].sort();
+  const sel = document.getElementById('brandSel');
+  sel.innerHTML = '<option value="">All Brands</option>' +
+    brands.map(b=>`<option value="${b}">${b}</option>`).join('');
+  const dates = RAW.map(r=>r.date).sort((a,b)=>a-b);
+  if (dates.length) {
+    document.getElementById('dateFrom').value = toInputDate(dates[0]);
+    document.getElementById('dateTo').value   = toInputDate(dates[dates.length-1]);
+  }
+  document.getElementById('controls').style.display = '';
+  period = 'all';
+  ['weekly','monthly','all'].forEach(x => {
+    const btn = document.getElementById('btn-'+x);
+    if (btn) btn.classList.toggle('active', x==='all');
+  });
+  render();
+  return true;
+}
+
+async function fetchFromSheets() {
+  const status = document.getElementById('syncStatus');
+  const hasEmbedded = loadEmbedded();
+  status.textContent = '⏳ Checking for updates…';
+
+  // Try direct URL first, then fall back to CORS proxy
+  const urls = [
+    SHEETS_CSV_URL + '&_=' + Date.now(),
+    'https://corsproxy.io/?' + encodeURIComponent(SHEETS_CSV_URL + '&_=' + Date.now()),
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(SHEETS_CSV_URL)
+  ];
+
+  for (const url of urls) {
+    try {
+      console.log('Trying fetch:', url.substring(0, 80));
+      const res = await fetch(url, { method:'GET', redirect:'follow', cache:'no-store' });
+      console.log('Response status:', res.status, res.ok);
+      if (!res.ok) { console.warn('Not OK, trying next...'); continue; }
+      const text = await res.text();
+      console.log('Response length:', text.length, 'First 100 chars:', text.substring(0,100));
+      if (!text || text.trim().length < 10 || text.trim().startsWith('<')) {
+        console.warn('Response looks like HTML or empty, trying next...');
+        continue;
+      }
+      try { parseCSV(text); } catch(parseErr) { console.warn('parseCSV/render error:', parseErr.message); }
+      if (RAW.length < 100) { console.warn('Too few rows parsed, trying next...'); continue; }
+      const now = new Date();
+      status.textContent = '✅ Live · ' + now.toLocaleDateString([],{month:'short',day:'numeric'});
+      document.getElementById('fileLabel').textContent = 'Adly Reddit Project · Live Data';
+      console.log('Success! Loaded', RAW.length, 'rows');
+      return;
+    } catch(e) {
+      console.warn('Fetch failed for URL:', e.message);
+    }
+  }
+
+  // All URLs failed
+  console.error('All fetch attempts failed — using embedded data');
+  if (hasEmbedded) {
+    status.textContent = '📋 Embedded data · May 29';
+  } else {
+    status.textContent = '⚠️ No data — load a CSV';
+  }
+}
+
+// Auto-fetch on load
+window.addEventListener('DOMContentLoaded', () => fetchFromSheets());
+
+function setPeriod(p) {
+  period = p;
+  ['weekly','monthly','all'].forEach(x => {
+    const btn = document.getElementById('btn-'+x);
+    if (btn) btn.classList.toggle('active', x===p);
+  });
+
+  // Update date range to match period
+  const now = new Date();
+  let from, to;
+  if (p === 'weekly') {
+    // Start of current week (Monday)
+    const day = now.getDay() === 0 ? 6 : now.getDay() - 1;
+    from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day);
+    to   = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  } else if (p === 'monthly') {
+    from = new Date(now.getFullYear(), now.getMonth(), 1);
+    to   = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  } else {
+    // All — reset to full data range
+    const dates = RAW.map(r => r.date).sort((a,b) => a-b);
+    from = dates[0];
+    to   = dates[dates.length-1];
+  }
+  if (from && to) {
+    document.getElementById('dateFrom').value = toInputDate(from);
+    document.getElementById('dateTo').value   = toInputDate(to);
+  }
+  render();
+}
+
+function handleFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  document.getElementById('fileLabel').textContent = '📄 ' + file.name;
+  const reader = new FileReader();
+  reader.onload = e => { parseCSV(e.target.result); };
+  reader.readAsText(file);
+}
+
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/);
+  RAW = [];
+  for (let i = 2; i < lines.length; i++) {
+    const row = splitCSVLine(lines[i]);
+    if (!row[0] || !row[0].match(/\d+\/\d+\/\d+/)) continue;
+    const date = parseDate(row[0].trim());
+    if (!date) continue;
+    RAW.push({
+      date,
+      dateStr: row[0].trim(),
+      link:        (row[1]||'').trim(),
+      subreddit:   (row[2]||'').trim(),
+      type:        (row[3]||'').trim(),
+      brand:       (row[4]||'').trim(),
+      postedBy:    (row[5]||'').trim(),
+      commentedBy: (row[6]||'').trim(),
+      status:      (row[7]||'').trim(),
+      autoStatus:  (row[8]||'').trim(),
+      ranking:     (row[9]||'').trim(),
+    });
+  }
+
+  // Populate brand filter
+  const brands = [...new Set(RAW.map(r=>r.brand).filter(Boolean))].sort();
+  const sel = document.getElementById('brandSel');
+  sel.innerHTML = '<option value="">All Brands</option>' +
+    brands.map(b => `<option value="${b}">${b}</option>`).join('');
+
+  // Set default date range to full data range
+  const dates = RAW.map(r => r.date).sort((a,b) => a-b);
+  if (dates.length) {
+    document.getElementById('dateFrom').value = toInputDate(dates[0]);
+    document.getElementById('dateTo').value   = toInputDate(dates[dates.length-1]);
+  }
+
+  document.getElementById('controls').style.display = '';
+  period = 'all';
+  ['weekly','monthly','all'].forEach(x => {
+    const btn = document.getElementById('btn-'+x);
+    if (btn) btn.classList.toggle('active', x==='all');
+  });
+  render();
+}
+
+function splitCSVLine(line) {
+  const result = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { inQ = !inQ; }
+    else if (c === ',' && !inQ) { result.push(cur); cur = ''; }
+    else { cur += c; }
+  }
+  result.push(cur);
+  return result;
+}
+
+function parseDate(s) {
+  const parts = s.split('/');
+  if (parts.length < 3) return null;
+  const [m,d,y] = parts.map(Number);
+  if (isNaN(m)||isNaN(d)||isNaN(y)) return null;
+  if (y < 2000 || y > 2100) return null; // reject obviously bad years
+  return new Date(y, m-1, d);
+}
+
+function getPeriodKey(date) {
+  if (period === 'weekly') {
+    const d = new Date(date);
+    d.setDate(d.getDate() - d.getDay());
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0');
+}
+
+function getPeriodLabel(key) {
+  if (period === 'weekly') {
+    // key is YYYY-MM-DD — show "MMM 'YY" of the week start
+    const [y, m] = key.split('-');
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return months[+m-1] + " '" + String(+y).slice(2);
+  }
+  // monthly or all-time — key is YYYY-MM
+  const [y, m] = key.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return months[+m-1] + " '" + String(+y).slice(2);
+}
+
+function destroyChart(ref) {
+  if (ref) { try { ref.destroy(); } catch(e){} }
+}
+
+// Parse "YYYY-MM-DD" into a local-time Date (same way as parseDate), no timezone offset
+function inputToDate(val, endOfDay) {
+  const [y,m,d] = val.split('-').map(Number);
+  return endOfDay ? new Date(y, m-1, d, 23, 59, 59) : new Date(y, m-1, d, 0, 0, 0);
+}
+
+function toInputDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function resetDates() {
+  const dates = RAW.map(r => r.date).sort((a,b) => a-b);
+  if (dates.length) {
+    document.getElementById('dateFrom').value = toInputDate(dates[0]);
+    document.getElementById('dateTo').value   = toInputDate(dates[dates.length-1]);
+  }
+  render();
+}
+
+function render() {
+  renderBase();
+  try { renderAIMonitor(); } catch (e) { console.error('AI monitor section failed', e); }
+}
+
+function renderBase() {
+  const brand    = document.getElementById('brandSel').value;
+  const fromVal  = document.getElementById('dateFrom').value;
+  const toVal    = document.getElementById('dateTo').value;
+  let fromDate = fromVal ? inputToDate(fromVal, false) : null;
+  let toDate   = toVal   ? inputToDate(toVal,   true)  : null;
+  // Swap if inverted
+  if (fromDate && toDate && fromDate > toDate) { const tmp = fromDate; fromDate = toDate; toDate = tmp; }
+
+  const data = RAW.filter(r => {
+    if (brand && r.brand !== brand) return false;
+    if (fromDate && r.date < fromDate) return false;
+    if (toDate   && r.date > toDate)   return false;
+    return true;
+  });
+
+  if (!data.length) {
+    document.getElementById('main').innerHTML = '<p style="padding:40px;color:#9ca3af">No data found.</p>';
+    return;
+  }
+
+  const isLive    = r => r.status.trim().toLowerCase() === 'live';
+  const isRemoved = r => r.status.trim().toLowerCase() === 'removed';
+
+  // --- Weekly Summary (always uses full RAW data, last 7 vs prev 7 days) ---
+  // Anchor to May 4, 2026 — periods snap to 14-day blocks from this date
+  const ANCHOR = new Date(2026, 4, 4); // May 4, 2026
+  const MS_DAY = 86400000;
+  const today = new Date();
+  const daysSinceAnchor = Math.floor((today - ANCHOR) / MS_DAY);
+  const completedPeriods = Math.floor(daysSinceAnchor / 14);
+
+  // Show in-progress period if ≥7 days in, otherwise show last completed
+  const daysIntoCurrent = daysSinceAnchor % 14;
+  const basePeriod = daysIntoCurrent >= 7 ? completedPeriods : completedPeriods - 1;
+  const periodIdx  = basePeriod - biWeekOffset;
+  const prevIdx    = periodIdx - 1;
+
+  const periodStart = new Date(ANCHOR.getTime() + periodIdx * 14 * MS_DAY);
+  const periodEnd   = new Date(ANCHOR.getTime() + (periodIdx + 1) * 14 * MS_DAY - MS_DAY);
+  const prevStart   = new Date(ANCHOR.getTime() + prevIdx * 14 * MS_DAY);
+  const prevEnd     = new Date(ANCHOR.getTime() + (prevIdx + 1) * 14 * MS_DAY - MS_DAY);
+
+  const thisWeek = RAW.filter(r => r.date >= periodStart && r.date <= periodEnd);
+  const lastWeek = RAW.filter(r => r.date >= prevStart && r.date <= prevEnd);
+  const currentPeriodLabel = formatDateRange(periodStart, periodEnd);
+  const prevPeriodLabel    = formatDateRange(prevStart, prevEnd);
+
+  // Brand-level stats for this week vs prev period
+  const weekBrandStats = {};
+  thisWeek.forEach(r => {
+    if (!r.brand) return;
+    if (!weekBrandStats[r.brand]) weekBrandStats[r.brand] = { total:0, live:0, removed:0, newRankings:[] };
+    weekBrandStats[r.brand].total++;
+    if (isLive(r)) weekBrandStats[r.brand].live++;
+    if (isRemoved(r)) weekBrandStats[r.brand].removed++;
+    if (r.ranking) weekBrandStats[r.brand].newRankings.push(r.ranking);
+  });
+  const lastWeekBrandStats = {};
+  lastWeek.forEach(r => {
+    if (!r.brand) return;
+    if (!lastWeekBrandStats[r.brand]) lastWeekBrandStats[r.brand] = { total:0, live:0 };
+    lastWeekBrandStats[r.brand].total++;
+    if (isLive(r)) lastWeekBrandStats[r.brand].live++;
+  });
+
+  const weekBrands = Object.entries(weekBrandStats).sort((a,b) => b[1].total - a[1].total);
+  const thisWeekSurvival = thisWeek.length ? Math.round(thisWeek.filter(isLive).length / thisWeek.length * 100) : 0;
+  const lastWeekSurvival = lastWeek.length ? Math.round(lastWeek.filter(isLive).length / lastWeek.length * 100) : 0;
+  const survivalChange = thisWeekSurvival - lastWeekSurvival;
+  const twRankings = thisWeek.filter(r => r.ranking).length;
+  const lwRankings = lastWeek.filter(r => r.ranking).length;
+
+  // Highlights
+  const highlights = [];
+  const aimHL = (() => { try { const A = window.AI_MONITOR; if (!A) return null; const m = aimBrandFor(brand); const st = aimEngineStats(A, m ? [m] : A.brands.map(b => b[0]));
+    return AIM_ENGINES.map(([e, l]) => st[e] ? [l, Math.round((st[e].ours - st[e].prev) * 100), Math.round(st[e].ours * 100)] : null).filter(Boolean); } catch (e) { return null; } })();
+  if (aimHL) { const up = aimHL.filter(x => x[1] > 0); if (up.length) highlights.push(`Search &amp; AI visibility (latest monitor run): our threads gained on <strong>${up.map(x => `${x[0]} (+${x[1]} pts, now ${x[2]}%)`).join(', ')}</strong>`); }
+  if (thisWeek.length > 0) {
+    if (survivalChange > 0) highlights.push(`Overall survival rate improved by <strong>${survivalChange}%</strong> vs prev period (${lastWeekSurvival}% → ${thisWeekSurvival}%)`);
+    const topBrand = [...weekBrands].filter(([,d]) => d.total >= 3).sort((a,b) => (b[1].live/b[1].total) - (a[1].live/a[1].total)).find(([,d]) => d.live/d.total >= 0.9);
+    if (topBrand) highlights.push(`<strong>${topBrand[0]}</strong> had a strong week with ${Math.round(topBrand[1].live/topBrand[1].total*100)}% survival rate (${topBrand[1].live} live out of ${topBrand[1].total})`);
+    const newRankBrands = weekBrands.filter(([,d]) => d.newRankings.length > 0);
+    if (newRankBrands.length) highlights.push(`New Google rankings recorded for: <strong>${newRankBrands.map(([n,d]) => `${n} (${d.newRankings[0]})`).join(', ')}</strong>`);
+    if (thisWeek.length > lastWeek.length) highlights.push(`Activity increased this week — <strong>${thisWeek.length} entries</strong> vs ${lastWeek.length} last week`);
+  }
+  if (!highlights.length && thisWeek.length === 0) highlights.push('No data found for this week. Add entries to your Google Sheet to see highlights.');
+  else if (!highlights.length) highlights.push('No positive highlights this period — check Lowlights and Action Items below.');
+
+  // Lowlights
+  const lowlights = [];
+  if (aimHL) { const dn = aimHL.filter(x => x[1] < 0); if (dn.length) lowlights.push(`Search &amp; AI visibility (latest monitor run): our threads lost ground on <strong>${dn.map(x => `${x[0]} (${x[1]} pts, now ${x[2]}%)`).join(', ')}</strong>`); }
+  if (thisWeek.length > 0) {
+    if (survivalChange < -5) lowlights.push(`Overall survival rate dropped <strong>${Math.abs(survivalChange)}%</strong> vs prev period (${lastWeekSurvival}% → ${thisWeekSurvival}%)`);
+    const poorBrands = weekBrands.filter(([,d]) => d.total >= 2 && d.live/d.total < 0.5);
+    if (poorBrands.length) lowlights.push(`Low survival rate this week: <strong>${poorBrands.map(([n,d]) => `${n} (${Math.round(d.live/d.total*100)}%)`).join(', ')}</strong>`);
+    const highRemoval = weekBrands.filter(([,d]) => d.removed >= 3);
+    if (highRemoval.length) lowlights.push(`High removals this week: <strong>${highRemoval.map(([n,d]) => `${n} (${d.removed} removed)`).join(', ')}</strong>`);
+    if (thisWeek.length < lastWeek.length && lastWeek.length > 0) lowlights.push(`Activity dropped this week — <strong>${thisWeek.length} entries</strong> vs ${lastWeek.length} last week`);
+  }
+  if (!lowlights.length && thisWeek.length > 0) lowlights.push('No major issues this week — keep it up!');
+  if (!lowlights.length) lowlights.push('No data found for this week.');
+
+  // Brand knowledge base — tailored strategies per brand
+  const BRAND_INTEL = {
+    'Plixi': {
+      type: 'Instagram growth/AI follower targeting',
+      audience: 'Instagram creators, small businesses, influencers',
+      pitch: 'AI-powered organic follower growth without fake accounts or bots',
+      goodSubs: ['r/Entrepreneur', 'r/socialmediamarketing', 'r/SmallBusiness', 'r/InstagramMarketing'],
+      strategy: 'Avoid direct promotion — Reddit users in marketing subs distrust growth services. Instead, answer questions about Instagram reach and engagement drops authentically. Share data-backed insights (e.g., "accounts that post Reels 3x/week see X% more reach"). Mention Plixi only when directly asked for tool recommendations, framed as "what I use." The more educational the post, the longer it survives.',
+      postTip: 'Question-based posts like "What\'s actually working for Instagram growth in 2026?" outperform promotional posts by 3-4x in survival rate in r/InstagramMarketing.'
+    },
+    'PaymentKit': {
+      type: 'Payment orchestration / multi-PSP routing platform',
+      audience: 'SaaS founders, e-commerce operators, CTOs, developers',
+      pitch: 'Route payments across Stripe, Adyen, Braintree via one API to maximize approval rates and prevent checkout failures',
+      goodSubs: ['r/SaaS', 'r/shopify', 'r/webdev', 'r/startups', 'r/ecommerce'],
+      strategy: 'r/ecommerce and r/SaaS users respond well to problem-solution framing. Post in threads where users complain about high payment failure rates, Stripe outages, or international checkout issues. Lead with the problem ("we were losing 12% of transactions at checkout") before introducing the solution. Avoid the word "orchestration" — use plain language like "we route failed payments to a backup processor automatically."',
+      postTip: 'Developer-focused subreddits like r/webdev and r/node have lower mod activity and higher tolerance for tool mentions in context.'
+    },
+    'FollowSpy': {
+      type: 'Instagram follower tracker & anonymous story viewer',
+      audience: 'Social media managers, marketers, brand researchers, journalists',
+      pitch: 'See who any public Instagram account recently followed, track unfollows, and view Stories anonymously',
+      goodSubs: ['r/socialmediamarketing', 'r/digital_marketing', 'r/Entrepreneur', 'r/Instagram'],
+      strategy: 'Lead with the competitive intelligence use case, not the "spy on your ex" angle — Reddit will remove the latter immediately. Frame it as: "How I track which influencers my competitors are partnering with before they announce the deal." This resonates with brand managers and social media strategists. Avoid subreddits about relationships or personal Instagram use.',
+      postTip: 'r/socialmediamarketing allows tool discussions if framed as professional use cases. A post like "3 ways I use follower tracking for competitor research" will outperform any direct product mention.'
+    },
+    'Path Social': {
+      type: 'Instagram & TikTok follower growth service',
+      audience: 'Influencers, brands, content creators',
+      pitch: 'Real follower growth using AI targeting and human outreach',
+      goodSubs: ['r/Entrepreneur', 'r/TikTok', 'r/InstagramMarketing', 'r/socialmediamarketing'],
+      strategy: 'Differentiate from bot services explicitly — Reddit users are skeptical. Posts that address the "is this legit?" concern head-on ("here\'s how Path Social differs from bot farms") survive longer and generate more engagement. In TikTok subs, focus on the TikTok growth angle rather than Instagram, as that audience is more active.',
+      postTip: 'Threads asking "how do I grow from 0 followers?" are goldmines — provide a genuine 5-step answer and mention Path Social as one tool among several for credibility.'
+    },
+    'Smodin': {
+      type: 'AI writing assistant for essays and academic content',
+      audience: 'Students, academic writers, non-native English speakers',
+      pitch: 'AI-powered essay writing, rewriting, plagiarism detection and citation tools',
+      goodSubs: ['r/college', 'r/premed', 'r/AskAcademia', 'r/languagelearning', 'r/studytips'],
+      strategy: 'Academic subreddits have strict rules against promoting AI writing tools — reframe as a "learning aid" or "research organizer" rather than an essay writer. Target non-native English speaker communities (r/languagelearning, r/EnglishLearning) where the grammar correction and rewriting features are most valuable and least controversial.',
+      postTip: 'Avoid r/college and r/premed for direct promotion — use r/languagelearning where the use case is less contentious and survival rates are higher.'
+    },
+    'Goread': {
+      type: 'Instagram followers/likes purchasing service',
+      audience: 'Businesses and influencers wanting quick social proof',
+      pitch: 'Buy real-looking Instagram followers and likes for instant social proof',
+      goodSubs: ['r/socialmedia', 'r/Entrepreneur', 'r/marketing'],
+      strategy: 'This category faces the highest mod scrutiny on Reddit. Survival depends entirely on NOT mentioning buying followers — instead, frame around "social proof strategy" and "building credibility for new accounts." Posts that discuss the psychology of social proof without mentioning purchased metrics fare far better.',
+      postTip: 'Engagement-focused subreddits (r/GrowthHacking) are more tolerant of growth hacking discussions than mainstream marketing subs.'
+    },
+    'Beambox': {
+      type: 'Guest WiFi marketing platform for physical businesses',
+      audience: 'Restaurant owners, cafe owners, retail stores, hospitality businesses',
+      pitch: 'Capture customer data and run email/SMS marketing through your guest WiFi',
+      goodSubs: ['r/smallbusiness', 'r/restaurantowners', 'r/retail', 'r/coffeeshops'],
+      strategy: 'This is a highly specific B2B tool — target very niche subreddits for physical business owners. Posts about "how I grew my email list from WiFi sign-ins" resonate strongly with cafe and restaurant owners. Avoid generic marketing subs. The more specific the subreddit (e.g., r/restaurantowners vs. r/marketing), the higher the survival rate.',
+      postTip: 'r/smallbusiness allows tool recommendations when framed as genuine owner experiences. A post like "how my cafe collects 50 new emails per week without any effort" will outperform any ad-style post.'
+    },
+    'RT': {
+      type: 'Rapid Translate — certified document translation service',
+      audience: 'Immigration applicants, international students, legal professionals',
+      pitch: 'USCIS-accepted certified translations with fast turnaround',
+      goodSubs: ['r/USCIS', 'r/immigration', 'r/f1visa', 'r/greencard', 'r/translator'],
+      strategy: 'r/USCIS is the highest-value subreddit for RT. Users actively ask for translation service recommendations. Survival depends on being genuinely helpful — answer the full question first, then mention RT as an option. Posts that include USCIS requirements and what "certified" means outperform posts that just recommend the service.',
+      postTip: 'Answer the frequently asked question "does USCIS accept online translation services?" thoroughly — this thread type gets high Google ranking and drives organic visibility beyond just Reddit.'
+    },
+    'Doublelist': {
+      type: 'Classifieds/personals platform (Craigslist personals alternative)',
+      audience: 'Adults looking for casual connections or dating',
+      pitch: 'Free local personals and adult classifieds platform',
+      goodSubs: ['r/OnlineDating', 'r/OnlineDatingApps', 'r/datingadvice'],
+      strategy: 'Dating platform mentions survive better when framed around honest user experience rather than promotion. Posts comparing platforms ("I tried 5 apps for meeting locals, here\'s what actually worked") have much higher survival than any direct recommendation. Stay factual and neutral in tone.',
+      postTip: 'Avoid subreddits with strict no-promotion rules. r/OnlineDatingApps allows app comparisons and is the best fit for Doublelist mentions.'
+    },
+    'TD/TE': {
+      type: 'Tweet Delete / Tweet Eraser — bulk tweet deletion service',
+      audience: 'Twitter/X users wanting to delete old tweets in bulk',
+      pitch: 'Delete thousands of old tweets quickly for privacy or reputation management',
+      goodSubs: ['r/Twitter', 'r/privacy', 'r/socialmedia', 'r/dataprivacy'],
+      strategy: 'The privacy angle is the strongest hook — r/privacy users actively discuss deleting digital footprints. Frame as a privacy tool, not a social media tool. Posts like "how I deleted 8 years of tweets before a job interview" resonate strongly and generate genuine interest in the service.',
+      postTip: 'r/privacy has higher tolerance for tool recommendations when clearly privacy-motivated. Avoid r/Twitter for direct promotion — use it only for answering how-to questions.'
+    },
+    'High Social': {
+      type: 'TikTok & Instagram growth service',
+      audience: 'TikTok creators, businesses on social media',
+      pitch: 'Real follower growth for TikTok and Instagram using AI targeting',
+      goodSubs: ['r/TikTok', 'r/Tiktokhelp', 'r/socialmediamarketing', 'r/Entrepreneur'],
+      strategy: 'TikTok-specific subreddits are less moderated than Instagram ones for growth tool discussions. Lead with TikTok algorithm insights first, then position High Social as one approach to consistent growth. Posts that teach TikTok strategy (hook timing, sound selection, niche targeting) while mentioning High Social as a growth accelerator survive much better than pure service mentions.',
+      postTip: 'r/Tiktokhelp has active users asking growth questions daily — answer 2-3 questions organically per week before mentioning High Social in any post.'
+    },
+    'Crowd Ignite': {
+      type: 'Social media growth and engagement service',
+      audience: 'Brands and influencers seeking social proof',
+      pitch: 'Grow engagement and followers across social platforms',
+      goodSubs: ['r/SMMGrowth', 'r/socialmediamarketing', 'r/Entrepreneur'],
+      strategy: 'Engagement-focused posts about building genuine communities outperform growth hacking content. Frame Crowd Ignite around "jumpstarting a new account\'s credibility" rather than buying engagement. Niche SMM subreddits like r/SMMGrowth are more receptive than mainstream ones.',
+      postTip: 'Case studies with specific numbers ("account went from 200 to 2,000 followers in 30 days, here\'s the strategy") generate comments and survive longer than generic recommendations.'
+    }
+  };
+
+  function getBrandStrategy(brandName, removedSub, removalCount, postRate, commentRate) {
+    const intel = BRAND_INTEL[brandName] || BRAND_INTEL[Object.keys(BRAND_INTEL).find(k => brandName.toLowerCase().includes(k.toLowerCase()))];
+    if (!intel) {
+      // Generic fallback
+      let rec = `<strong>${brandName}</strong> had ${removalCount} removals this period`;
+      if (removedSub) rec += ` — most in <strong>${removedSub}</strong>`;
+      rec += `. Test posting in smaller, niche subreddits with less active moderation. Warm up Reddit accounts with 1–2 weeks of organic activity before posting, and rewrite titles as questions rather than statements to reduce mod flags.`;
+      return rec;
+    }
+    let rec = `<strong>${brandName}</strong> (${intel.type}) had ${removalCount} removals`;
+    if (removedSub) rec += ` — most in <strong>${removedSub}</strong>`;
+    rec += `. <em>Strategy:</em> ${intel.strategy}`;
+    if (intel.goodSubs && intel.goodSubs.length) rec += ` <em>Better-fit subreddits to test:</em> ${intel.goodSubs.slice(0,3).join(', ')}.`;
+    if (intel.postTip) rec += ` <em>Tip:</em> ${intel.postTip}`;
+    return rec;
+  }
+
+  // Action items — strategic & analytical
+  const actions = [];
+  if (thisWeek.length > 0) {
+
+    // Brands with poor survival
+    const poorBrands = weekBrands.filter(([,d]) => d.total >= 2 && d.live/d.total < 0.5);
+    poorBrands.forEach(([n,d]) => {
+      const rate = Math.round(d.live/d.total*100);
+      const postRate = d.posts ? Math.round(d.postsLive/d.posts*100) : null;
+      const commentRate = d.comments ? Math.round(d.commentsLive/d.comments*100) : null;
+      const removedSubs = thisWeek.filter(r => r.brand===n && isRemoved(r)).reduce((acc,r) => {
+        acc[r.subreddit] = (acc[r.subreddit]||0)+1; return acc;
+      }, {});
+      const topRemovedSub = Object.entries(removedSubs).sort((a,b)=>b[1]-a[1])[0];
+      let rec = getBrandStrategy(n, topRemovedSub ? topRemovedSub[0] : null, d.removed, postRate, commentRate);
+      if (postRate !== null && commentRate !== null) {
+        if (postRate < commentRate) rec += ` Posts (${postRate}%) are underperforming vs comments (${commentRate}%) — prioritize commenting on existing threads over creating new posts.`;
+        else if (commentRate < postRate) rec += ` Comments (${commentRate}%) are being removed more than posts (${postRate}%) — ensure comments add genuine value before mentioning the brand.`;
+      }
+      actions.push(rec);
+    });
+
+    // High removal brands not already covered
+    const highRemoval = weekBrands.filter(([,d]) => d.removed >= 3);
+    highRemoval.forEach(([n,d]) => {
+      if (!poorBrands.find(([pn]) => pn===n)) {
+        const removedSubs = thisWeek.filter(r => r.brand===n && isRemoved(r)).reduce((acc,r) => {
+          acc[r.subreddit] = (acc[r.subreddit]||0)+1; return acc;
+        }, {});
+        const topRemovedSub = Object.entries(removedSubs).sort((a,b)=>b[1]-a[1])[0];
+        actions.push(getBrandStrategy(n, topRemovedSub ? topRemovedSub[0] : null, d.removed,
+          d.posts ? Math.round(d.postsLive/d.posts*100) : null,
+          d.comments ? Math.round(d.commentsLive/d.comments*100) : null));
+      }
+    });
+
+    // Overall survival drop
+    if (survivalChange < -5) {
+      actions.push(`Survival rate dropped <strong>${Math.abs(survivalChange)}%</strong> this period. Conduct a post-mortem: cross-reference which subreddits had the most removals, check if Reddit updated community rules, and consider A/B testing post formats — organic-sounding questions tend to survive longer than direct recommendations.`);
+    }
+
+    // Activity drop
+    if (thisWeek.length < lastWeek.length && lastWeek.length > 0) {
+      const drop = lastWeek.length - thisWeek.length;
+      actions.push(`Activity dropped by <strong>${drop} entries</strong> vs the previous period. Consistency is key for Reddit SEO — reduced activity means fewer indexed posts and slower rank accumulation. Set a minimum weekly posting quota per brand to maintain momentum.`);
+    }
+
+    // Low activity brands
+    const lowActivity = Object.entries(weekBrandStats).filter(([,d]) => d.total === 1);
+    if (lowActivity.length) {
+      actions.push(`<strong>${lowActivity.map(([n])=>n).join(', ')}</strong> had only 1 entry this period. For meaningful Google ranking impact, aim for at least 3–5 posts/comments per brand per bi-weekly period across multiple subreddits to increase indexing chances.`);
+    }
+
+    // Strong brands — scale up strategically
+    const strongBrands = weekBrands.filter(([,d]) => d.total >= 3 && d.live/d.total >= 0.9);
+    if (strongBrands.length) {
+      actions.push(`<strong>${strongBrands.map(([n])=>n).join(', ')}</strong> are performing well with 90%+ survival. Double down: identify which subreddits are accepting their content and expand to similar communities. Also prioritize getting upvotes on their existing live posts to improve Google ranking position.`);
+    }
+
+    // No rankings this period
+    if (twRankings === 0 && lwRankings > 0) {
+      actions.push(`No new Google rankings recorded this period vs ${lwRankings} last period. Focus on high-intent keyword threads — search Google for "[brand] reddit" and "[brand] review reddit" to find threads worth engaging with, as these are already ranking and will amplify your comments.`);
+    }
+
+    if (!actions.length) actions.push('Strategy is on track — survival rates are strong and activity is consistent. Focus on expanding to new subreddits and securing upvotes on live posts to improve Google ranking positions.');
+  } else {
+    actions.push('No entries found for this period. Add data to your Google Sheet to generate strategic recommendations.');
+  }
+
+  const total    = data.length;
+  const posts    = data.filter(r => r.type === 'Post').length;
+  const comments = data.filter(r => r.type === 'Comment').length;
+  const live     = data.filter(isLive).length;
+  const autoLive = data.filter(r => (r.autoStatus||'').trim().toLowerCase() === 'live').length;
+  const removed  = data.filter(isRemoved).length;
+  const other    = total - live - removed;
+  const liveRate = total ? Math.round(live / total * 100) : 0;
+  const rankings = [...new Set(data.filter(r => r.ranking).map(r => r.ranking))];
+
+  // --- Status value breakdown ---
+  const statusBreakdown = {};
+  data.forEach(r => {
+    const s = r.status.trim() || '(blank)';
+    statusBreakdown[s] = (statusBreakdown[s] || 0) + 1;
+  });
+
+  // --- Auto Status value breakdown (column I) ---
+  const autoStatusBreakdown = {};
+  data.forEach(r => {
+    const s = (r.autoStatus || '').trim() || '(blank)';
+    autoStatusBreakdown[s] = (autoStatusBreakdown[s] || 0) + 1;
+  });
+
+  // --- Time series ---
+  const isAutoLiveFn = r => (r.autoStatus||'').trim().toLowerCase() === 'live';
+  const periodMap = {};
+  data.forEach(r => {
+    const k = getPeriodKey(r.date);
+    if (!periodMap[k]) periodMap[k] = { posts:0, comments:0, live:0, removed:0, autoLive:0, total:0 };
+    if (r.type === 'Post') periodMap[k].posts++;
+    else periodMap[k].comments++;
+    if (isLive(r)) periodMap[k].live++;
+    else periodMap[k].removed++;
+    if (isAutoLiveFn(r)) periodMap[k].autoLive++;
+    periodMap[k].total++;
+  });
+  const sortedPeriods = Object.keys(periodMap).sort();
+
+  // --- By brand ---
+  const brandMap = {};
+  data.forEach(r => {
+    if (!r.brand) return;
+    if (!brandMap[r.brand]) brandMap[r.brand] = { total:0, live:0, removed:0, posts:0, comments:0, postsLive:0, postsRemoved:0, commentsLive:0, commentsRemoved:0 };
+    brandMap[r.brand].total++;
+    if (isLive(r))    brandMap[r.brand].live++;
+    else if (isRemoved(r)) brandMap[r.brand].removed++;
+    if (r.type === 'Post') {
+      brandMap[r.brand].posts++;
+      if (isLive(r))    brandMap[r.brand].postsLive++;
+      else if (isRemoved(r)) brandMap[r.brand].postsRemoved++;
+    } else {
+      brandMap[r.brand].comments++;
+      if (isLive(r))    brandMap[r.brand].commentsLive++;
+      else if (isRemoved(r)) brandMap[r.brand].commentsRemoved++;
+    }
+  });
+  const sortedBrands = Object.entries(brandMap).sort((a,b) => b[1].total - a[1].total);
+
+  // --- Subreddits ---
+  const subMap = {};
+  data.forEach(r => {
+    if (!r.subreddit) return;
+    subMap[r.subreddit] = (subMap[r.subreddit]||0) + 1;
+  });
+  const topSubs = Object.entries(subMap).sort((a,b) => b[1]-a[1]).slice(0,10);
+  const maxSub = topSubs[0] ? topSubs[0][1] : 1;
+
+  // --- Rankings list (most recent first) ---
+  const rankEntries = data.filter(r => r.ranking)
+    .sort((a,b) => b.date - a.date)
+    .slice(0, 20);
+
+  // --- Search & AI Rankings (primary metric) ---
+  const parseRank = s => {
+    const m = String(s||'').match(/#\s*(\d+)\s*(?:for|-|:)?\s*"?([^"]+?)"?\s*$/i);
+    return m ? { pos: parseInt(m[1],10), keyword: m[2].trim() } : null;
+  };
+  const kwMap = {};
+  data.filter(r => r.ranking).forEach(r => {
+    const p = parseRank(r.ranking);
+    if (!p) return;
+    const key = p.keyword.toLowerCase();
+    const prev = kwMap[key];
+    if (!prev || r.date > prev.date) kwMap[key] = { keyword:p.keyword, pos:p.pos, brand:r.brand||'—', date:r.date, link:r.link, best: Math.min(p.pos, prev ? prev.best : p.pos) };
+    else prev.best = Math.min(prev.best, p.pos);
+  });
+  const kwList = Object.values(kwMap).sort((a,b) => a.pos - b.pos || b.date - a.date);
+  const kwCount   = kwList.length;
+  const kwPage1   = kwList.filter(k => k.pos <= 10).length;
+  const kwTop3    = kwList.filter(k => k.pos <= 3).length;
+  const kwNum1    = kwList.filter(k => k.pos === 1).length;
+  const kwAvg     = kwCount ? (kwList.reduce((s,k) => s + k.pos, 0) / kwCount).toFixed(1) : '—';
+  const kwBrands  = new Set(kwList.map(k => k.brand)).size;
+  const rankRowsTotal = data.filter(r => r.ranking).length;
+  const posColor = p => p === 1 ? '#10b981' : p <= 3 ? '#22c55e' : p <= 10 ? '#f59e0b' : '#9ca3af';
+
+  // Build layout
+  document.getElementById('main').innerHTML = `
+    <div id="aimSection"></div>
+
+    <div class="card" style="margin-bottom:24px;border-left:4px solid #9ca3af">
+      <h2 style="margin:0">🔎 Google rankings recorded in the Post Tracker (Column J) <span class="tip" title="The #1 metric for the Reddit program: do our Reddit threads show up on Google and in AI answers for our brand keywords and target search terms? Post counts below are supporting detail only.">ℹ️</span></h2>
+      <div style="font-size:12px;color:#9ca3af;margin:4px 0 16px">Google position per keyword from the Google Ranking column (Column J), refreshed by the ranking script every Monday · respects the brand and date filters above</div>
+      <div style="font-size:12px;color:#6b7280;margin:-8px 0 16px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px">📌 <strong>One row per unique keyword</strong> — if the same keyword appears on multiple posts, only the most recent position is shown here. The full per-post list is in the Google Ranking Checker table further down the page.</div>
+
+      <div class="kpis" style="margin-bottom:18px">
+        <div class="kpi rank"><div class="label">Keywords Ranking</div><div class="value">${kwCount}</div><div class="sub">across ${kwBrands} brand${kwBrands===1?'':'s'}</div></div>
+        <div class="kpi live"><div class="label">Google Page 1</div><div class="value">${kwPage1}</div><div class="sub">keywords in positions 1–10</div></div>
+        <div class="kpi live"><div class="label">Top 3</div><div class="value">${kwTop3}</div><div class="sub">${kwNum1} at position #1</div></div>
+        <div class="kpi"><div class="label">Avg Position</div><div class="value">${kwAvg}</div><div class="sub">lower is better</div></div>
+        <div class="kpi rank"><div class="label">Ranking Posts This Period</div><div class="value">${twRankings}</div><div class="sub">posted this bi-weekly period · prev: ${lwRankings}</div></div>
+      </div>
+
+      ${kwCount ? `<div class="rank-table-wrap"><table class="rank-table">
+        <thead><tr><th>Keyword</th><th>Brand</th><th>Current Position</th><th>Best</th><th>Posted</th><th>Links</th></tr></thead>
+        <tbody>${kwList.map(k => `<tr>
+          <td style="font-weight:600;color:#374151">${k.keyword}</td>
+          <td>${k.brand}</td>
+          <td><span class="rank-pos" style="background:${posColor(k.pos)}22;color:${posColor(k.pos)}">#${k.pos}</span></td>
+          <td style="color:#6b7280">#${k.best}</td>
+          <td style="color:#6b7280">${k.date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</td>
+          <td style="white-space:nowrap">${k.link ? `<a class="rank-link" href="${k.link}" target="_blank">🔗 Post</a> ` : ''}<a class="rank-link" style="color:#3b82f6" href="https://www.google.com/search?q=${encodeURIComponent(k.keyword)}" target="_blank">🔍 Google</a></td>
+        </tr>`).join('')}</tbody></table></div>`
+      : '<p class="no-data">No Google rankings recorded for this filter yet.</p>'}
+
+      <div style="margin-top:14px;padding:10px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e">
+        ℹ️ <strong>${rankRowsTotal}</strong> of ${total.toLocaleString()} entries in this filter currently have a Google ranking in Column J (updated by the Monday ranking script). For Google and AI visibility across every tracked keyword and prompt, see the AI Search Monitor sections above.
+      </div>
+    </div>
+
+    <h2 style="font-size:13px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.6px;margin:8px 0 12px">Supporting activity metrics</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="label">Total Entries</div><div class="value">${total.toLocaleString()}</div><div class="sub">${posts.toLocaleString()} posts · ${comments.toLocaleString()} comments</div></div>
+      <div class="kpi live"><div class="label">Currently Live</div><div class="value">${live.toLocaleString()}</div><div class="sub">${liveRate}% survival rate</div></div>
+      <div class="kpi live"><div class="label">Auto Status Live</div><div class="value">${autoLive.toLocaleString()}</div><div class="sub">${total ? Math.round(autoLive/total*100) : 0}% auto-detected live</div></div>
+      <div class="kpi removed"><div class="label">Removed</div><div class="value">${removed.toLocaleString()}</div><div class="sub">${Math.round(removed/total*100)}% removal rate</div></div>
+      ${other > 0 ? `<div class="kpi"><div class="label">Other Status</div><div class="value" style="color:#f59e0b">${other.toLocaleString()}</div><div class="sub">see breakdown below</div></div>` : ''}
+      <div class="kpi" style="cursor:pointer" onclick="document.getElementById('brandListCard').style.display=document.getElementById('brandListCard').style.display==='none'?'block':'none'">
+        <div class="label">Brands Active</div>
+        <div class="value">${Object.keys(brandMap).length}</div>
+        <div class="sub">click to see list</div>
+      </div>
+    </div>
+
+    <div id="brandListCard" class="card" style="margin-bottom:24px;display:none">
+      <h2>🏷️ All Brands in Current Data</h2>
+      <p style="font-size:12px;color:#9ca3af;margin-bottom:12px">These are the exact brand names as they appear in Column E of your sheet. Compare against your expected list to spot spelling differences.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${sortedBrands.map(([name,d]) => `
+          <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:8px 14px;font-size:13px">
+            <span style="font-weight:600;color:#374151">${name}</span>
+            <span style="color:#9ca3af;margin-left:6px">${d.total} entries</span>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    ${other > 0 ? `<div class="card" style="margin-bottom:24px">
+      <h2>⚠️ Status Value Breakdown <span class="tip" title="Shows every unique value in Column H (manual status). Your team enters these manually. Anything other than 'Live' or 'Removed' is flagged in amber — these need attention as they may indicate incomplete or inconsistent data entry.">ℹ️</span></h2>
+      <p style="font-size:12px;color:#9ca3af;margin-bottom:12px">All unique values found in the Status column (Column H). Entries not labeled exactly "Live" or "Removed" are shown in amber.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        ${Object.entries(statusBreakdown).sort((a,b)=>b[1]-a[1]).map(([s,cnt]) => {
+          const isL = s.toLowerCase()==='live', isR = s.toLowerCase()==='removed';
+          const color = isL ? '#10b981' : isR ? '#ef4444' : '#f59e0b';
+          return `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 16px;min-width:140px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">${s}</div>
+            <div style="font-size:24px;font-weight:800;color:${color}">${cnt.toLocaleString()}</div>
+            <div style="font-size:11px;color:#9ca3af">${Math.round(cnt/total*100)}% of total</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : ''}
+
+    <div class="card" style="margin-bottom:24px">
+      <h2>🤖 Auto Status Breakdown <span class="tip" title="Shows every unique value in Column I (automated status). This is system-detected — it automatically checks whether a post or comment is still live on Reddit. Compare with Status Value Breakdown to spot gaps where the manual status hasn't been updated to match the auto-check.">ℹ️</span></h2>
+      <p style="font-size:12px;color:#9ca3af;margin-bottom:12px">All unique values found in the Auto Status column (Column I). Entries not labeled exactly "Live" or "Removed" are shown in amber.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        ${Object.entries(autoStatusBreakdown).sort((a,b)=>b[1]-a[1]).map(([s,cnt]) => {
+          const isL = s.toLowerCase()==='live', isR = s.toLowerCase()==='removed';
+          const color = isL ? '#10b981' : isR ? '#ef4444' : '#f59e0b';
+          return `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 16px;min-width:140px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">${s}</div>
+            <div style="font-size:24px;font-weight:800;color:${color}">${cnt.toLocaleString()}</div>
+            <div style="font-size:11px;color:#9ca3af">${Math.round(cnt/total*100)}% of total</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;border-left:4px solid #ff4500">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="margin:0">📋 Bi-Weekly Summary</h2>
+          <div style="font-size:12px;color:#9ca3af;margin-top:4px">
+            <strong style="color:#374151">${currentPeriodLabel}</strong>
+            <span style="margin:0 6px">vs</span>
+            ${prevPeriodLabel}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button onclick="shiftBiWeek(1)" style="padding:6px 14px;border:1px solid #d1d5db;border-radius:8px;background:white;cursor:pointer;font-size:13px">◀ Previous</button>
+          ${biWeekOffset > 0 ? `<button onclick="shiftBiWeek(-1)" style="padding:6px 14px;border:1px solid #d1d5db;border-radius:8px;background:white;cursor:pointer;font-size:13px">Next ▶</button>` : ''}
+          ${biWeekOffset > 0 ? `<button onclick="biWeekOffset=0;render()" style="padding:6px 14px;border:1px solid #ff4500;border-radius:8px;background:white;cursor:pointer;font-size:13px;color:#ff4500">Current</button>` : ''}
+        </div>
+      </div>
+
+      ${(() => {
+        // Trend KPIs
+        const tw = thisWeek, lw = lastWeek;
+        const twTotal = tw.length, lwTotal = lw.length;
+        const twLive = tw.filter(isLive).length, lwLive = lw.filter(isLive).length;
+        const twRemoved = twTotal - twLive, lwRemoved = lwTotal - lwLive;
+        const isAutoLive = r => r.autoStatus && r.autoStatus.trim().toLowerCase() === 'live';
+        const isAutoRemoved = r => r.autoStatus && r.autoStatus.trim().toLowerCase() === 'removed';
+        const twAutoLive = tw.filter(isAutoLive).length, lwAutoLive = lw.filter(isAutoLive).length;
+        const twAutoRemoved = tw.filter(isAutoRemoved).length, lwAutoRemoved = lw.filter(isAutoRemoved).length;
+        const twPosts = tw.filter(r => (r.type||'').trim().toLowerCase() === 'post').length;
+        const twComments = tw.filter(r => (r.type||'').trim().toLowerCase() === 'comment').length;
+        const twSurv = twTotal ? Math.round(twLive/twTotal*100) : 0;
+        const lwSurv = lwTotal ? Math.round(lwLive/lwTotal*100) : 0;
+
+        // Top subreddit this period
+        const twSubMap = {};
+        tw.forEach(r => { if(r.subreddit) twSubMap[r.subreddit] = (twSubMap[r.subreddit]||0)+1; });
+        const topSub = Object.entries(twSubMap).sort((a,b)=>b[1]-a[1])[0];
+
+        // Top brand by survival this period (min 3 entries)
+        const twBrandSurv = {};
+        tw.forEach(r => {
+          if(!r.brand) return;
+          if(!twBrandSurv[r.brand]) twBrandSurv[r.brand] = {live:0,total:0};
+          twBrandSurv[r.brand].total++;
+          if(isLive(r)) twBrandSurv[r.brand].live++;
+        });
+        const topBrandEntry = Object.entries(twBrandSurv).filter(([,d])=>d.total>=3).sort((a,b)=>(b[1].live/b[1].total)-(a[1].live/a[1].total))[0];
+
+        const arrow = (curr, prev) => curr > prev ? `<span style="color:#10b981">▲</span>` : curr < prev ? `<span style="color:#ef4444">▼</span>` : `<span style="color:#9ca3af">—</span>`;
+        const diff  = (curr, prev, suffix='') => {
+          const d = curr - prev;
+          if (d === 0) return `<span style="color:#9ca3af">no change</span>`;
+          return d > 0
+            ? `<span style="color:#10b981">+${d}${suffix} vs prev</span>`
+            : `<span style="color:#ef4444">${d}${suffix} vs prev</span>`;
+        };
+
+        return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0 24px">
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Survival Rate <span class="tip" title="The most important signal. If posts and comments are getting removed frequently, Reddit's moderators or spam filters are catching you. You want this trending upward over time.">ℹ️</span></div>
+            <div style="font-size:28px;font-weight:800;color:#111827;margin:6px 0 2px">${twSurv}% ${arrow(twSurv,lwSurv)}</div>
+            <div style="font-size:12px">${diff(twSurv,lwSurv,'%')}</div>
+            <div style="font-size:11px;color:#9ca3af;margin-top:4px">Prev: ${lwSurv}%</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Currently Live <span class="tip" title="Total posts and comments still live on Reddit this period. Higher is better — it means your content is surviving moderation.">ℹ️</span></div>
+            <div style="font-size:28px;font-weight:800;color:#10b981;margin:6px 0 2px">${twLive.toLocaleString()} ${arrow(twLive,lwLive)}</div>
+            <div style="font-size:12px">${diff(twLive,lwLive)}</div>
+            <div style="font-size:11px;color:#9ca3af;margin-top:4px">Prev: ${lwLive.toLocaleString()}</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Auto Status Live <span class="tip" title="Posts and comments automatically detected as live based on column I (Auto Status). This is the system's automated check — compare with Currently Live to spot discrepancies.">ℹ️</span></div>
+            <div style="font-size:28px;font-weight:800;color:#10b981;margin:6px 0 2px">${twAutoLive.toLocaleString()} ${arrow(twAutoLive,lwAutoLive)}</div>
+            <div style="font-size:12px">${diff(twAutoLive,lwAutoLive)}</div>
+            <div style="font-size:11px;color:#9ca3af;margin-top:4px">Prev: ${lwAutoLive.toLocaleString()}</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Removed <span class="tip" title="Posts and comments removed by Reddit moderators or spam filters. High removal rates signal you need to change subreddits, post style, or account warm-up strategy.">ℹ️</span></div>
+            <div style="font-size:28px;font-weight:800;color:#ef4444;margin:6px 0 2px">${twRemoved.toLocaleString()} ${arrow(lwRemoved,twRemoved)}</div>
+            <div style="font-size:12px">${diff(lwRemoved,twRemoved)} removals</div>
+            <div style="font-size:11px;color:#9ca3af;margin-top:4px">Prev: ${lwRemoved.toLocaleString()}</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Activity <span class="tip" title="Are you consistently posting week over week? Consistency matters for building Reddit credibility and accumulating indexed content for Google.">ℹ️</span></div>
+            <div style="font-size:28px;font-weight:800;color:#111827;margin:6px 0 2px">${twTotal.toLocaleString()} ${arrow(twTotal,lwTotal)}</div>
+            <div style="font-size:12px">${diff(twTotal,lwTotal)} entries</div>
+            <div style="font-size:11px;color:#6b7280;margin-top:4px">${twPosts} posts · ${twComments} comments</div>
+            <div style="font-size:11px;color:#9ca3af;margin-top:4px">Prev: ${lwTotal.toLocaleString()}</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Google Rankings <span class="tip" title="The ultimate goal. If your Reddit posts are showing up in Google search results for brand-related searches, that's direct SEO value. Track which brands are ranking and in which position.">ℹ️</span></div>
+            <div style="font-size:28px;font-weight:800;color:#f59e0b;margin:6px 0 2px">${twRankings} ${arrow(twRankings,lwRankings)}</div>
+            <div style="font-size:12px">${diff(twRankings,lwRankings)} ranking mentions</div>
+            <div style="font-size:11px;color:#9ca3af;margin-top:4px">Prev: ${lwRankings}</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Top Subreddit <span class="tip" title="Which subreddit had the most activity this period. High survival rate in a subreddit means it's receptive to your content — double down there.">ℹ️</span></div>
+            <div style="font-size:18px;font-weight:800;color:#3b82f6;margin:6px 0 2px">${topSub ? topSub[0] : '—'}</div>
+            <div style="font-size:12px;color:#6b7280">${topSub ? topSub[1]+' entries this period' : 'No data'}</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:14px">
+            <div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Top Brand <span class="tip" title="The brand with the highest survival rate this period (minimum 3 entries). This brand's current subreddit and posting strategy is working — use it as a template for others.">ℹ️</span></div>
+            <div style="font-size:18px;font-weight:800;color:#8b5cf6;margin:6px 0 2px">${topBrandEntry ? topBrandEntry[0] : '—'}</div>
+            <div style="font-size:12px;color:#6b7280">${topBrandEntry ? Math.round(topBrandEntry[1].live/topBrandEntry[1].total*100)+'% survival this period' : 'No data'}</div>
+          </div>
+        </div>`;
+      })()}
+
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb">
+        <div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:10px">📉 Progress Over Time <span class="tip" title="Tracks survival rate %, currently live, auto status live, removed, and total activity across each period.">ℹ️</span></div>
+        <canvas id="progressChart" style="max-height:140px"></canvas>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb">
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">✅ Highlights</div>
+          ${highlights.map(h => `<div style="font-size:13px;color:#374151;margin-bottom:8px;padding-left:12px;border-left:3px solid #10b981;line-height:1.5">${h}</div>`).join('')}
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#ef4444;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">⚠️ Lowlights</div>
+          ${lowlights.map(l => `<div style="font-size:13px;color:#374151;margin-bottom:8px;padding-left:12px;border-left:3px solid #ef4444;line-height:1.5">${l}</div>`).join('')}
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#f59e0b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">🎯 Action Items</div>
+          ${actions.map(a => `<div style="font-size:13px;color:#374151;margin-bottom:8px;padding-left:12px;border-left:3px solid #f59e0b;line-height:1.5">${a}</div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="card"><h2>📈 Activity Over Time <span class="tip" title="Are you consistently posting week over week? Consistency matters for building Reddit credibility.">ℹ️</span></h2><canvas id="trendChart"></canvas></div>
+      <div class="card"><h2>🏷️ Volume by Brand <span class="tip" title="Are you putting enough effort behind each brand? Some brands may be underserved.">ℹ️</span></h2><canvas id="brandChart" style="max-height:280px"></canvas><div id="brandLegend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:14px"></div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px"><h2>🔗 Posts &amp; Comments by Brand <span class="tip" title="Tells you which brands are getting better traction on Reddit. Brands with high removal rates may need a different approach — different subreddits or posting style.">ℹ️</span></h2><div id="statusBars"></div><div id="brandBreakChart"></div></div>
+
+    <div class="card" style="margin-bottom:24px"><h2>📊 Survival Rate by Brand <span class="tip" title="The most important signal. If posts and comments are getting removed frequently, Reddit's moderators or spam filters are catching you. You want this trending upward over time.">ℹ️</span></h2><div id="lrChart"></div></div>
+
+    <div class="card" style="margin-bottom:24px">
+      <h2>🔍 Google Ranking Checker <span class="tip" title="The ultimate goal. If your Reddit posts are showing up in Google search results for brand-related searches, that's direct SEO value. Track which brands are ranking and in which position.">ℹ️</span></h2>
+      <div style="font-size:12px;color:#6b7280;margin:-4px 0 14px;padding:8px 12px;background:#fafafa;border:1px solid #e5e7eb;border-radius:6px">📋 <strong>One row per post/entry</strong> — every individual post or comment that has a Google ranking recorded in Column J, including duplicates for the same keyword. For a deduplicated view showing the best position per keyword, see the <strong>Search &amp; AI Rankings</strong> section at the top of the dashboard.</div>
+      <div class="rank-table-wrap"><div id="rankingsList"></div></div>
+    </div>
+
+    <div class="bottom">
+      <div class="card"><h2>📋 Top Subreddits <span class="tip" title="Which subreddits are working best? High survival rate in a subreddit means it's receptive to your content.">ℹ️</span></h2><div id="subBars"></div></div>
+      <div class="card"><h2>📈 Ranking Mentions by Brand</h2><div id="rankByBrand"></div></div>
+    </div>
+  `;
+
+  // --- Progress Over Time chart ---
+  if (typeof Chart === 'undefined') { console.warn('Chart.js not loaded, skipping charts'); return; }
+  const pCtx = document.getElementById('progressChart').getContext('2d');
+  const progLabels = sortedPeriods.map(getPeriodLabel);
+  const survivalRates = sortedPeriods.map(k => periodMap[k].total ? Math.round(periodMap[k].live / periodMap[k].total * 100) : 0);
+  new Chart(pCtx, {
+    type: 'line',
+    data: {
+      labels: progLabels,
+      datasets: [
+        {
+          label: 'Survival %',
+          data: survivalRates,
+          borderColor: '#10b981',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          pointRadius: 3,
+          tension: 0.3,
+          yAxisID: 'yPct'
+        },
+        {
+          label: 'Currently Live',
+          data: sortedPeriods.map(k => periodMap[k].live),
+          borderColor: '#3b82f6',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          pointRadius: 3,
+          tension: 0.3,
+          yAxisID: 'yCnt'
+        },
+        {
+          label: 'Auto Live',
+          data: sortedPeriods.map(k => periodMap[k].autoLive),
+          borderColor: '#8b5cf6',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [4,3],
+          pointRadius: 3,
+          tension: 0.3,
+          yAxisID: 'yCnt'
+        },
+        {
+          label: 'Removed',
+          data: sortedPeriods.map(k => periodMap[k].removed),
+          borderColor: '#ef4444',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          pointRadius: 3,
+          tension: 0.3,
+          yAxisID: 'yCnt'
+        },
+        {
+          label: 'Activity',
+          data: sortedPeriods.map(k => periodMap[k].total),
+          borderColor: '#f59e0b',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [6,3],
+          pointRadius: 3,
+          tension: 0.3,
+          yAxisID: 'yCnt'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { boxWidth: 10, padding: 10, font: { size: 11 } }
+        }
+      },
+      scales: {
+        x: { ticks: { font: { size: 10 }, maxRotation: 45 } },
+        yPct: {
+          type: 'linear',
+          position: 'right',
+          min: 0, max: 100,
+          ticks: { font: { size: 10 }, callback: v => v + '%' },
+          grid: { drawOnChartArea: false }
+        },
+        yCnt: {
+          type: 'linear',
+          position: 'left',
+          beginAtZero: true,
+          ticks: { font: { size: 10 }, precision: 0 }
+        }
+      }
+    }
+  });
+
+  // --- Trend chart ---
+  const tCtx = document.getElementById('trendChart').getContext('2d');
+  new Chart(tCtx, {
+    type: 'bar',
+    data: {
+      labels: sortedPeriods.map(getPeriodLabel),
+      datasets: [
+        { label: 'Posts',    data: sortedPeriods.map(k=>periodMap[k].posts),    backgroundColor: '#ff4500cc', borderRadius: 3 },
+        { label: 'Comments', data: sortedPeriods.map(k=>periodMap[k].comments), backgroundColor: '#ffb89acc', borderRadius: 3 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position:'top' } },
+      scales: { x: { stacked:true }, y: { stacked:true, beginAtZero:true } }
+    }
+  });
+
+  // --- Brand donut ---
+  const top10 = sortedBrands.slice(0,10);
+  // --- Volume by Brand (donut, all brands) ---
+  const palette38 = ['#ff4500','#ff7043','#ffa07a','#ffd700','#10b981','#3b82f6','#8b5cf6','#ec4899','#f59e0b','#6b7280',
+    '#14b8a6','#f97316','#84cc16','#06b6d4','#a855f7','#ef4444','#0ea5e9','#d946ef','#22c55e','#eab308',
+    '#64748b','#fb923c','#34d399','#60a5fa','#c084fc','#f87171','#38bdf8','#e879f9','#4ade80','#facc15',
+    '#94a3b8','#fdba74','#6ee7b7','#93c5fd','#d8b4fe','#fca5a5','#7dd3fc','#f0abfc'];
+  const bCtx = document.getElementById('brandChart').getContext('2d');
+  new Chart(bCtx, {
+    type: 'doughnut',
+    data: {
+      labels: sortedBrands.map(b=>b[0]),
+      datasets: [{ data: sortedBrands.map(b=>b[1].total), backgroundColor: palette38, borderWidth: 1 }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } }
+      }
+    }
+  });
+  // Custom legend below chart
+  document.getElementById('brandLegend').innerHTML = sortedBrands.map((b,i) =>
+    `<div style="display:flex;align-items:center;gap:4px;font-size:11px;color:#374151">
+      <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${palette38[i % palette38.length]};flex-shrink:0"></span>
+      ${b[0]} <span style="color:#9ca3af">(${b[1].total})</span>
+    </div>`
+  ).join('');
+
+  // --- Posts & Comments by Brand (HTML bars, all brands) ---
+  document.getElementById('statusBars').innerHTML = '';
+  document.getElementById('brandBreakChart').innerHTML = `
+    <div style="display:flex;gap:16px;margin-bottom:10px;font-size:11px;font-weight:700;color:#6b7280;flex-wrap:wrap">
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ff4500;margin-right:4px"></span>Posts Live</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#fca5a5;margin-right:4px"></span>Posts Removed</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#3b82f6;margin-right:4px"></span>Comments Live</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#bfdbfe;margin-right:4px"></span>Comments Removed</span>
+    </div>` +
+    sortedBrands.map(([name,d]) => {
+      const maxT = sortedBrands[0][1].total;
+      const w = v => Math.round(v/maxT*100);
+      return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <div style="width:130px;font-size:12px;font-weight:600;color:#374151;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${name}">${name}</div>
+        <div style="flex:1;display:flex;border-radius:4px;overflow:hidden;height:14px;background:#f3f4f6">
+          <div style="width:${w(d.postsLive)}%;background:#ff4500"></div>
+          <div style="width:${w(d.postsRemoved)}%;background:#fca5a5"></div>
+          <div style="width:${w(d.commentsLive)}%;background:#3b82f6"></div>
+          <div style="width:${w(d.commentsRemoved)}%;background:#bfdbfe"></div>
+        </div>
+        <div style="width:70px;font-size:11px;color:#6b7280">${d.posts}P · ${d.comments}C</div>
+      </div>`;
+    }).join('');
+
+  if (false) { // disabled old Chart.js block
+  const top12brands = [];
+  const bbCtx = null;
+  destroyChart(window._brandBreakChart);
+  window._brandBreakChart = new Chart(bbCtx, {
+    type: 'bar',
+    data: {
+      labels: top12brands.map(([name]) => name),
+      datasets: [
+        { label: 'Posts Live',      data: top12brands.map(([,d]) => d.postsLive),      backgroundColor: '#ff4500' },
+        { label: 'Posts Removed',   data: top12brands.map(([,d]) => d.postsRemoved),   backgroundColor: '#fca5a5' },
+        { label: 'Comments Live',   data: top12brands.map(([,d]) => d.commentsLive),   backgroundColor: '#3b82f6' },
+        { label: 'Comments Removed',data: top12brands.map(([,d]) => d.commentsRemoved),backgroundColor: '#bfdbfe' },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 12, padding: 8 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}` } },
+        datalabels: false
+      },
+      scales: {
+        x: { stacked: true, ticks: { font: { size: 10 } } },
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+      }
+    }
+  }); } // end disabled block
+
+  // --- Google Ranking Checker Table ---
+  // Deduplicate by URL — one row per unique thread, take first occurrence with ranking data if available
+  const urlMap = new Map();
+  data.forEach(r => {
+    if (!r.link) return;
+    const baseUrl = r.link.split('?')[0].replace(/\/$/, '');
+    if (!urlMap.has(baseUrl)) {
+      urlMap.set(baseUrl, r);
+    } else if (!urlMap.get(baseUrl).ranking && r.ranking) {
+      urlMap.set(baseUrl, r); // prefer rows with ranking data
+    }
+  });
+  const uniqueRows = [...urlMap.values()]
+    .filter(r => r.ranking) // only show posts with a recorded Google ranking
+    .sort((a,b) => b.date - a.date);
+
+  const rlEl = document.getElementById('rankingsList');
+  if (!uniqueRows.length) {
+    rlEl.innerHTML = '<p class="no-data">No posts with Google rankings found for this filter.</p>';
+  } else {
+    // Extract post title from URL slug
+    function titleFromUrl(url) {
+      const m = url.match(/comments\/[a-z0-9]+\/([^/?]+)/i);
+      if (!m) return url;
+      return m[1].replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 60);
+    }
+    rlEl.innerHTML = `<table class="rank-table">
+      <thead><tr>
+        <th>Date</th>
+        <th>Brand</th>
+        <th>Subreddit</th>
+        <th>Type</th>
+        <th>Auto Status</th>
+        <th>Google Search</th>
+        <th>Recorded Ranking</th>
+      </tr></thead>
+      <tbody>` +
+      uniqueRows.map(r => {
+        const title = titleFromUrl(r.link);
+        const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent(r.brand + ' reddit');
+        const redditUrl = r.link.split('?')[0];
+        const statusClass = r.autoStatus === 'Live' ? 'rank-status-live' : 'rank-status-removed';
+        const rankingText = r.ranking
+          ? `<span class="rank-pos">${r.ranking.replace(/"/g,'').slice(0,40)}</span>`
+          : `<span class="rank-none">—</span>`;
+        return `<tr>
+          <td style="white-space:nowrap;color:#6b7280">${r.dateStr}</td>
+          <td><strong>${r.brand}</strong></td>
+          <td style="color:#6b7280">${r.subreddit}</td>
+          <td style="color:#6b7280">${r.type}</td>
+          <td class="${statusClass}">${r.autoStatus || '—'}</td>
+          <td style="white-space:nowrap">
+            <a class="rank-link" href="${redditUrl}" target="_blank">🔗 Open Post</a>
+            &nbsp;
+            <a class="rank-link" href="${googleUrl}" target="_blank" style="color:#3b82f6">🔍 Google</a>
+          </td>
+          <td>${rankingText}</td>
+        </tr>`;
+      }).join('') +
+      '</tbody></table>';
+  }
+
+  // --- Ranking mentions by brand ---
+  const rankByBrandMap = {};
+  data.filter(r => r.ranking).forEach(r => {
+    rankByBrandMap[r.brand] = (rankByBrandMap[r.brand]||0) + 1;
+  });
+  const rankBrands = Object.entries(rankByBrandMap).sort((a,b)=>b[1]-a[1]);
+  const maxRank = rankBrands[0] ? rankBrands[0][1] : 1;
+  const rbEl = document.getElementById('rankByBrand');
+  if (!rbEl) {
+    // skip
+  } else if (!rankBrands.length) {
+    rbEl.innerHTML = '<p class="no-data">No ranking data in this filter.</p>';
+  } else {
+    rbEl.innerHTML = rankBrands.map(([name, cnt]) => {
+      const pct = Math.round(cnt/maxRank*100);
+      return `<div class="bs-row">
+        <div class="bs-name" title="${name}">${name}</div>
+        <div class="bs-bar"><div class="bs-live" style="width:${pct}%;background:#f59e0b"></div></div>
+        <div class="bs-count">${cnt}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // --- Subreddit bars ---
+  document.getElementById('subBars').innerHTML = topSubs.map(([sub, cnt]) => {
+    const pct = Math.round(cnt/maxSub*100);
+    return `<div class="bs-row">
+      <div class="bs-name" title="${sub}">${sub}</div>
+      <div class="bs-bar"><div class="bs-live" style="width:${pct}%"></div></div>
+      <div class="bs-count">${cnt}</div>
+    </div>`;
+  }).join('');
+
+  // --- Survival rate bar chart (Posts vs Comments) ---
+  const lrBrands = [...sortedBrands].sort((a,b) => {
+    const rateA = a[1].total ? a[1].live/a[1].total : 0;
+    const rateB = b[1].total ? b[1].live/b[1].total : 0;
+    return rateB - rateA;
+  });
+  const lrEl = document.getElementById('lrChart');
+  if (lrEl) {
+    lrEl.innerHTML = `
+      <div style="display:flex;gap:16px;margin-bottom:12px;font-size:11px;font-weight:700;color:#6b7280">
+        <span style="display:flex;align-items:center;gap:4px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ff4500"></span> Posts Survival %</span>
+        <span style="display:flex;align-items:center;gap:4px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#3b82f6"></span> Comments Survival %</span>
+      </div>` +
+      lrBrands.map(([name,d]) => {
+        const postRate = d.posts ? Math.round(d.postsLive/d.posts*100) : 0;
+        const commentRate = d.comments ? Math.round(d.commentsLive/d.comments*100) : 0;
+        return `<div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+            <span style="font-size:12px;font-weight:600;color:#374151">${name}</span>
+            <span style="font-size:11px;color:#6b7280">Posts: ${postRate}% · Comments: ${commentRate}%</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:2px">
+            <div style="background:#f3f4f6;border-radius:4px;height:10px;width:100%">
+              <div style="background:#ff4500;height:100%;border-radius:4px;width:${postRate}%"></div>
+            </div>
+            <div style="background:#f3f4f6;border-radius:4px;height:10px;width:100%">
+              <div style="background:#3b82f6;height:100%;border-radius:4px;width:${commentRate}%"></div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+  }
+}
+</script>
+</body>
+</html>
