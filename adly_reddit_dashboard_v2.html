@@ -352,7 +352,7 @@ function renderAIMonitor() {
   </div>
 
   <div class="aim-grid2" style="margin-bottom:24px">
-    <div class="card"><h2>⭐ Our most-cited threads</h2>
+    <div class="card"><h2>⭐ Our most-cited threads</h2>${sinceOn ? '<div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">This list covers threads from every date: the monitor doesn\'t split it by when the thread was posted.</div>' : ''}
       <div class="rank-table-wrap" style="max-height:380px"><table class="rank-table"><thead><tr><th>Thread</th><th>Cites</th><th>Engines</th><th>Brand</th></tr></thead><tbody>${topRows || '<tr><td colspan="4" class="no-data">None of our threads were cited for this brand.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>📈 Results: visits from AI assistants and Reddit <span class="tip" title="Google Analytics sessions for the week, vs the week before. AI = ChatGPT, Gemini, Perplexity, Claude, Copilot, Meta AI and other assistants. Reddit = organic referrals, Reddit ads excluded.">ℹ️</span></h2>
       <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">GA4 sessions, week of ${aimFmtDate(A.traffic.start)} to ${aimFmtDate(A.traffic.end)}, vs the week before. Total: <strong>${aiTot.toLocaleString()}</strong> from AI assistants, <strong>${rdTot.toLocaleString()}</strong> from Reddit.</div>
