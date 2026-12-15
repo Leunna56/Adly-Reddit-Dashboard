@@ -74,6 +74,9 @@ canvas { max-height: 260px; }
 @media (max-width: 900px) { .charts, .bottom { grid-template-columns: 1fr; } .main { padding: 16px; } }
 
 .aim-card { margin-bottom:24px; }
+.aim-mode { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 14px; font-size:12px; color:#6b7280; font-weight:600; }
+.aim-mode button { padding:6px 12px; border:1px solid #d1d5db; background:#fff; border-radius:8px; font-size:12px; cursor:pointer; color:#374151; }
+.aim-mode button.on { background:#10b981; border-color:#10b981; color:#fff; font-weight:700; }
 .aim-note { font-size:12px; color:#374151; margin:10px 0 14px; padding:9px 12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; line-height:1.55; }
 .aim-snapshot { background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a; }
 .aim-amber { background:#fffbeb; border-color:#fde68a; color:#92400e; }
@@ -170,14 +173,23 @@ function aimEngineStats(A, brands) {
   return out;
 }
 
+let AIM_MODE = 'all';
+function aimSetMode(m) { AIM_MODE = m; renderAIMonitor(); }
+
 function renderAIMonitor() {
   const host = document.getElementById('aimSection');
   if (!host) return;
-  const A = window.AI_MONITOR;
-  if (!A) {
+  const A0 = window.AI_MONITOR;
+  if (!A0) {
     host.innerHTML = `<div class="card aim-card" style="border-left:4px solid #f59e0b"><h2>🏆 Search &amp; AI Visibility — Primary Goal</h2><p class="no-data">The AI Search Monitor data file (ai_monitor.js) didn't load. Try refreshing the page.</p></div>`;
     return;
   }
+  const sinceOn = AIM_MODE === 'since' && A0.since;
+  const A = sinceOn ? Object.assign({}, A0, A0.since) : A0;
+  const sinceLbl = A0.since ? aimFmtDate(A0.since.date) : '';
+  const modeBar = A0.since ? `<div class="aim-mode"><span>Count as our threads:</span>
+      <button class="${sinceOn ? '' : 'on'}" onclick="aimSetMode('all')">All our threads (every date)</button>
+      <button class="${sinceOn ? 'on' : ''}" onclick="aimSetMode('since')">Only threads first posted since ${sinceLbl}</button></div>` : '';
   const dashBrand = document.getElementById('brandSel').value;
   const mapped = aimBrandFor(dashBrand);
   const allBrands = A.brands.map(b => b[0]);
@@ -297,10 +309,11 @@ function renderAIMonitor() {
   <div class="card aim-card" style="border-left:4px solid #10b981">
     <h2 style="margin:0">🏆 Search &amp; AI Visibility — Primary Goal <span class="tip" title="Nate's #1 metric: do OUR Reddit threads show up on Google and in AI answers (AI Overviews, ChatGPT, Gemini, Perplexity) for our brand keywords and target search terms?">ℹ️</span></h2>
     <div class="aim-note aim-snapshot">
-      📸 <strong>Snapshot from Vova's AI Search Monitor, run of ${runDate}.</strong> ${aimEsc(A.settings.location || '')} · Google desktop + mobile · AI prompts ${aimEsc(A.settings.llm_runs || '')}.
-      Until Vova adds a weekly tab to the Adly Reddit Project Google Sheet, these sections use this snapshot. It's refreshed automatically every Monday after his run.
+      📸 <strong>Weekly snapshot of Vova's AI Search Monitor, run of ${runDate}.</strong> ${aimEsc(A.settings.location || '')} · Google desktop + mobile · AI prompts ${aimEsc(A.settings.llm_runs || '')}. Refreshed automatically every Monday after his run.<br>
+      <strong>Our threads</strong> = Reddit threads in the Post Tracker that we started or commented in. ${sinceOn ? `Showing only threads first posted since ${sinceLbl}, this quarter's work.` : 'Showing every date. Use the switch below to see only this quarter\'s threads.'}
       ${ageDays > 8 ? `<br><strong style="color:#b45309">⚠️ This snapshot is ${ageDays} days old: the weekly refresh may have been missed.</strong>` : ''}
     </div>
+    ${modeBar}
     ${filterNote}
     <div class="kpis aim-tiles">${tiles}</div>
     <div class="aim-grid2">
