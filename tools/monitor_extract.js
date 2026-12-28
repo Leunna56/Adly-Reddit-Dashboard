@@ -7,7 +7,7 @@
   const get = async q => (await fetch('/api/data' + q, { cache: 'no-store' })).json();
   const j = await get('');
   const js = await get('?since=2026-09-01&since_mode=first');
-  const E = ['google', 'ai_overview', 'chatgpt', 'gemini', 'perplexity'];
+  const E = ['google', 'ai_overview', 'chatgpt', 'gemini', 'perplexity', 'claude'];
   const r3 = x => (x == null ? null : Math.round(x * 1000) / 1000);
   // per brand, per engine sums: n, ours, prev_ours, reddit, prev_reddit, site, present, mention
   const mkBe = rows => {
@@ -25,7 +25,7 @@
   const nc = d => { const o = {}; (d.threads_not_cited || []).forEach(t => { o[t.brand] = (o[t.brand] || 0) + 1; }); return o; };
   const engKeys = o => (Array.isArray(o) ? o : o && typeof o === 'object' ? Object.keys(o).filter(k => o[k]) : []);
   const part = d => ({
-    trend: d.trend.map(t => [t.date, ...E.map(e => [r3(t[e].ours), r3(t[e].reddit)])]),
+    trend: d.trend.map(t => [t.date, ...E.map(e => (t[e] ? [r3(t[e].ours), r3(t[e].reddit)] : [null, null]))]),
     be: mkBe(d.rows),
     changes: d.changes.filter(c => c.what === 'our thread').map(c => [c.brand, c.engine, c.query, c.dir]),
     threads_by_brand: d.visibility.by_brand,
