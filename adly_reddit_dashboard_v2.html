@@ -81,7 +81,7 @@ canvas { max-height: 260px; }
 .aim-snapshot { background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a; }
 .aim-amber { background:#fffbeb; border-color:#fde68a; color:#92400e; }
 .aim-red { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
-.aim-tiles { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); margin-bottom:18px; }
+.aim-tiles { grid-template-columns:repeat(3,1fr); margin-bottom:18px; }
 .aim-tile { border:1px solid #f3f4f6; }
 .aim-tile .value { font-size:30px; }
 .aim-row { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:#6b7280; margin-top:4px; }
@@ -98,7 +98,7 @@ canvas { max-height: 260px; }
 .aim-term { font-size:11px; background:#f3f4f6; border-radius:4px; padding:1px 6px; color:#4b5563; }
 .aim-neg { font-size:10px; font-weight:700; color:#b91c1c; background:#fee2e2; border-radius:999px; padding:1px 7px; }
 tr.aim-flag td { background:#fef2f2; }
-@media (max-width: 900px) { .aim-grid2 { grid-template-columns:1fr; } }
+@media (max-width: 900px) { .aim-grid2 { grid-template-columns:1fr; } .aim-tiles { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); } }
 </style>
 </head>
 <body>
@@ -147,6 +147,7 @@ const AIM_ENGINES = [
   ['chatgpt', 'ChatGPT', '#10b981'],
   ['gemini', 'Gemini', '#eab308'],
   ['perplexity', 'Perplexity', '#ec4899'],
+  ['claude', 'Claude', '#8b5cf6'], // keep last: A.trend columns follow this order
 ];
 const AIM_MAP = { 'RT': 'Rapid Translate', 'rewritely.io': 'Rewritely', 'cloutify.ai': 'Cloutify', 'TD/TE': 'Tweet Delete' };
 function aimBrandFor(dashBrand) {
@@ -175,6 +176,8 @@ function aimEngineStats(A, brands) {
 
 let AIM_MODE = 'all';
 function aimSetMode(m) { AIM_MODE = m; renderAIMonitor(); }
+let AIM_BRAND_VIEW = 'mention';
+function aimSetBrandView(v) { AIM_BRAND_VIEW = v; renderAIMonitor(); }
 
 function renderAIMonitor() {
   const host = document.getElementById('aimSection');
@@ -255,6 +258,17 @@ function renderAIMonitor() {
     }).join('')}</tr>`;
   }).join('');
 
+  // ---- Our brand itself x engine (mentions / own site, no Reddit threads) ----
+  const bvSite = AIM_BRAND_VIEW === 'site';
+  const bvRows = allBrands.filter(b => inSel(b)).map(b => {
+    const st = aimEngineStats(A0, [b]);
+    return `<tr><td style="font-weight:600">${aimEsc(b)}${groupOf[b] === 'baseline' ? ' <span class="aim-tag">base</span>' : ''}</td>${AIM_ENGINES.map(([e]) => {
+      const v = st[e] ? (bvSite ? st[e].site : st[e].mention) : null;
+      const bg = v == null ? 'transparent' : v === 0 ? '#f9fafb' : `rgba(59,130,246,${Math.min(0.08 + v * 0.5, 0.58)})`;
+      return `<td style="text-align:center;background:${bg};color:#1f2937;font-weight:${v ? 700 : 400}"${st[e] ? ` title="${st[e].n} searches checked"` : ''}>${aimPct(v)}</td>`;
+    }).join('')}</tr>`;
+  }).join('');
+
   // ---- Wins and losses ----
   const ch = A.changes.filter(c => inSel(c[0]));
   const gained = ch.filter(c => c[3] === 'gained');
@@ -307,7 +321,7 @@ function renderAIMonitor() {
 
   host.innerHTML = `
   <div class="card aim-card" style="border-left:4px solid #10b981">
-    <h2 style="margin:0">🏆 Search &amp; AI Visibility — Primary Goal <span class="tip" title="Nate's #1 metric: do OUR Reddit threads show up on Google and in AI answers (AI Overviews, ChatGPT, Gemini, Perplexity) for our brand keywords and target search terms?">ℹ️</span></h2>
+    <h2 style="margin:0">🏆 Search &amp; AI Visibility — Primary Goal <span class="tip" title="Nate's #1 metric: do OUR Reddit threads show up on Google and in AI answers (AI Overviews, ChatGPT, Gemini, Perplexity, Claude) for our brand keywords and target search terms?">ℹ️</span></h2>
     <div class="aim-note aim-snapshot">
       📸 <strong>Weekly snapshot of Vova's AI Search Monitor, run of ${runDate}.</strong> ${aimEsc(A.settings.location || '')} · Google desktop + mobile · AI prompts ${aimEsc(A.settings.llm_runs || '')}. Refreshed automatically every Monday after his run.<br>
       <strong>Our threads</strong> = Reddit threads in the Post Tracker that we started or commented in. ${sinceOn ? `Showing only threads first posted since ${sinceLbl}, this quarter's work.` : 'Showing every date. Use the switch below to see only this quarter\'s threads.'}
@@ -337,6 +351,13 @@ function renderAIMonitor() {
   <div class="card" style="margin-bottom:24px"><h2>🧭 Where our threads show up, by brand <span class="tip" title="Share of each brand's tracked checks where one of OUR threads ranks (Google top 20) or is cited (AI engines).">ℹ️</span></h2>
     <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Share of each brand's checks where our thread ranks or is cited. “base” = baseline brand.</div>
     <div class="rank-table-wrap" style="max-height:420px"><table class="rank-table"><thead><tr><th>Brand</th>${AIM_ENGINES.map(([, l]) => `<th style="text-align:center">${l}</th>`).join('')}</tr></thead><tbody>${beRows}</tbody></table></div></div>
+
+  <div class="card" id="aimBrandCard" style="margin-bottom:24px"><h2>🏷️ Where our brands show up <span class="tip" title="The brand itself, not our Reddit threads. Brand mentioned = the brand is named in the Google results or the AI answer. Brand's site cited = the brand's own website ranks in the Google top 20 or is cited as a source by the AI.">ℹ️</span></h2>
+    <div class="aim-muted" style="font-size:12px;margin:-10px 0 12px">Share of each brand's checks where ${bvSite ? "the brand's own website ranks (Google) or is cited (AI engines)" : 'the brand is named'}, with or without a Reddit thread. Reflects every team's work, not just Reddit. Some searches include the brand name, which pushes these numbers up. Hover a cell for the number of searches.</div>
+    <div class="aim-mode"><span>Show:</span>
+      <button class="${bvSite ? '' : 'on'}" onclick="aimSetBrandView('mention')">Brand mentioned</button>
+      <button class="${bvSite ? 'on' : ''}" onclick="aimSetBrandView('site')">Brand's site cited</button></div>
+    <div class="rank-table-wrap" style="max-height:520px"><table class="rank-table"><thead><tr><th>Brand</th>${AIM_ENGINES.map(([, l]) => `<th style="text-align:center">${l}</th>`).join('')}</tr></thead><tbody>${bvRows}</tbody></table></div></div>
 
   <div class="card" style="margin-bottom:24px"><h2>⚖️ Effort vs payoff <span class="tip" title="Are the threads we post turning into visibility? Live = in our thread list. Visible = ranking or cited in this run. Not cited = live threads that showed up nowhere.">ℹ️</span></h2>
     ${flagged.length ? `<div class="aim-note aim-red">⚠️ <strong>${flagged.map(aimEsc).join(', ')}</strong>: 20+ live threads but under 5% of them show up on Google or in AI answers.</div>` : ''}
@@ -381,7 +402,7 @@ function renderAIMonitor() {
       type: 'line',
       data: {
         labels: A.trend.map(t => aimFmtDate(t[0]).replace(/, \d{4}$/, '')),
-        datasets: AIM_ENGINES.map(([, label, color], i) => ({ label, data: A.trend.map(t => Math.round(t[i + 1][0] * 1000) / 10), borderColor: color, backgroundColor: color, tension: .3, pointRadius: 3 })),
+        datasets: AIM_ENGINES.map(([, label, color], i) => ({ label, data: A.trend.map(t => (t[i + 1] && t[i + 1][0] != null ? Math.round(t[i + 1][0] * 1000) / 10 : null)), borderColor: color, backgroundColor: color, tension: .3, pointRadius: 3 })),
       },
       options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}%` } } },
         scales: { y: { beginAtZero: true, ticks: { callback: v => v + '%' } } } },
